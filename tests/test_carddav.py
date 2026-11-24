@@ -26,7 +26,6 @@ from xandikos.carddav import NAMESPACE, AddressDataProperty
 from xandikos.store.git import TreeGitStore
 from xandikos.vcard import VCardFile, CardDAVFilter, parse_filter
 from xandikos.web import AddressbookCollection, SingleUserFilesystemBackend
-from xandikos import webdav
 from xandikos.webdav import ET, PreconditionFailure
 from .test_vcard import EXAMPLE_VCARD1
 
