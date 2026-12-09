@@ -147,6 +147,12 @@ Service Discovery
 
     Example: ``--metrics-port 9090``
 
+    Besides the generic HTTP request metrics, the following metrics are
+    exported:
+
+    ``xandikos_build_info``
+        Always 1; the ``version`` label holds the running version.
+
 System Integration
 ~~~~~~~~~~~~~~~~~~
 
