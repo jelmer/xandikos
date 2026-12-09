@@ -162,6 +162,8 @@ Service Discovery
     ``xandikos_index_lookups_total``
         Per-item index lookups during filtered queries, by ``result``
         (``hit`` or ``miss``).
+    ``xandikos_collection_changes_total``
+        Changes to collections, by ``kind`` (``content`` or ``property``).
 
 System Integration
 ~~~~~~~~~~~~~~~~~~

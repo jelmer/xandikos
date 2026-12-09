@@ -57,6 +57,7 @@ from xandikos import (
     milter,
     infit,
     itip,
+    metrics,
     quota,
     scheduling,
     sync,
@@ -478,6 +479,7 @@ class StoreBasedCollection:
         cls._change_listeners.append(callback)
 
     def _dispatch_change(self, kind: str, **details) -> None:
+        metrics.collection_changes.labels(kind).inc()
         for cb in list(self._change_listeners):
             try:
                 result = cb(self, kind, **details)
@@ -3555,14 +3557,15 @@ async def main(options, parser):
     if options.metrics_port is not None:
         metrics_app = web.Application()
         try:
-            from aiohttp_openmetrics import metrics, metrics_middleware
+            from aiohttp_openmetrics import metrics as metrics_handler
+            from aiohttp_openmetrics import metrics_middleware
         except ModuleNotFoundError:
             logger.warning(
                 "aiohttp-openmetrics not found; /metrics will not be available."
             )
         else:
             app.middlewares.insert(0, metrics_middleware)
-            metrics_app.router.add_get("/metrics", metrics, name="metrics")
+            metrics_app.router.add_get("/metrics", metrics_handler, name="metrics")
 
         # For now, just always claim everything is okay.
         async def _health(request):

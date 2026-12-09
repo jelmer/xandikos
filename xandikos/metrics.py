@@ -79,3 +79,9 @@ index_lookups = Counter(
     "Number of per-item index lookups during filtered store queries",
     ["result"],
 )
+
+collection_changes = Counter(
+    "xandikos_collection_changes_total",
+    "Number of changes made to collections",
+    ["kind"],
+)
