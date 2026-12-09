@@ -156,6 +156,9 @@ Service Discovery
         Histogram of the time spent handling requests, by ``method``.
     ``xandikos_dav_reports_total``
         REPORT requests, by ``report`` type.
+    ``xandikos_store_filter_queries_total``
+        Filtered collection queries, by ``strategy``: ``index`` if the
+        index could be used, ``naive`` if every item had to be parsed.
 
 System Integration
 ~~~~~~~~~~~~~~~~~~

@@ -67,3 +67,9 @@ dav_reports = Counter(
     "Number of REPORT requests, by report type",
     ["report"],
 )
+
+store_filter_queries = Counter(
+    "xandikos_store_filter_queries_total",
+    "Number of filtered store queries, by whether the index could be used",
+    ["strategy"],
+)
