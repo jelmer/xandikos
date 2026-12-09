@@ -164,6 +164,8 @@ Service Discovery
         (``hit`` or ``miss``).
     ``xandikos_collection_changes_total``
         Changes to collections, by ``kind`` (``content`` or ``property``).
+    ``xandikos_auth_failures_total``
+        Requests rejected by the built-in HTTP Basic authentication.
 
 System Integration
 ~~~~~~~~~~~~~~~~~~

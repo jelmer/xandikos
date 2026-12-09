@@ -3188,6 +3188,7 @@ def basic_auth_middleware(htpasswd_file):
     from . import htpasswd as htpasswd_mod
 
     def _unauthorized() -> web.Response:
+        metrics.auth_failures.inc()
         return web.Response(
             status=401,
             text="Authentication required.\n",

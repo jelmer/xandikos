@@ -85,3 +85,8 @@ collection_changes = Counter(
     "Number of changes made to collections",
     ["kind"],
 )
+
+auth_failures = Counter(
+    "xandikos_auth_failures_total",
+    "Number of requests rejected by HTTP Basic authentication",
+)
