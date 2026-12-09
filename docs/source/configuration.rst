@@ -166,6 +166,9 @@ Service Discovery
         Changes to collections, by ``kind`` (``content`` or ``property``).
     ``xandikos_auth_failures_total``
         Requests rejected by the built-in HTTP Basic authentication.
+    ``xandikos_itip_deliveries_total``
+        Scheduling messages delivered, by ``transport`` (``inbox`` or
+        ``imip``) and ``result``.
 
 System Integration
 ~~~~~~~~~~~~~~~~~~

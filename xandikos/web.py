@@ -1883,6 +1883,7 @@ async def _deliver_status(
         backend, address, message, name_hint=None
     )
     if delivered:
+        metrics.itip_deliveries.labels("inbox", "success").inc()
         return itip.REQUEST_STATUS_SUCCESS
     return await _send_via_imip(backend, originator, address, message)
 
@@ -1923,7 +1924,9 @@ async def _send_via_imip(
         transport.send(email)
     except imip_transport_mod.IMIPTransportError as exc:
         logger.warning("iMIP delivery to %s failed: %s", recipient, exc)
+        metrics.itip_deliveries.labels("imip", "failure").inc()
         return itip.REQUEST_STATUS_TRANSPORT_UNAVAILABLE
+    metrics.itip_deliveries.labels("imip", "success").inc()
     return itip.REQUEST_STATUS_SENT
 
 

@@ -90,3 +90,9 @@ auth_failures = Counter(
     "xandikos_auth_failures_total",
     "Number of requests rejected by HTTP Basic authentication",
 )
+
+itip_deliveries = Counter(
+    "xandikos_itip_deliveries_total",
+    "Number of iTIP messages delivered, by transport and outcome",
+    ["transport", "result"],
+)
