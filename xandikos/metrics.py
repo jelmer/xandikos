@@ -73,3 +73,9 @@ store_filter_queries = Counter(
     "Number of filtered store queries, by whether the index could be used",
     ["strategy"],
 )
+
+index_lookups = Counter(
+    "xandikos_index_lookups_total",
+    "Number of per-item index lookups during filtered store queries",
+    ["result"],
+)

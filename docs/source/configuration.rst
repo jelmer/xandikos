@@ -159,6 +159,9 @@ Service Discovery
     ``xandikos_store_filter_queries_total``
         Filtered collection queries, by ``strategy``: ``index`` if the
         index could be used, ``naive`` if every item had to be parsed.
+    ``xandikos_index_lookups_total``
+        Per-item index lookups during filtered queries, by ``result``
+        (``hit`` or ``miss``).
 
 System Integration
 ~~~~~~~~~~~~~~~~~~

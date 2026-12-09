@@ -407,6 +407,7 @@ class Store:
                 file_values = self.index.get_values(name, etag, keys)
             except KeyError:
                 # Index values not yet present for this file.
+                metrics.index_lookups.labels("miss").inc()
                 file = self.get_file(name, content_type, etag)
                 try:
                     file_values = file.get_indexes(self.index.available_keys())
@@ -424,6 +425,7 @@ class Store:
                     if filter.check(name, file):
                         yield (name, file, etag)
             else:
+                metrics.index_lookups.labels("hit").inc()
                 if file_values is None:
                     continue
                 if self.double_check_indexes:
