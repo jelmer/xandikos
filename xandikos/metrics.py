@@ -96,3 +96,9 @@ itip_deliveries = Counter(
     "Number of iTIP messages delivered, by transport and outcome",
     ["transport", "result"],
 )
+
+push_notifications = Counter(
+    "xandikos_push_notifications_total",
+    "Number of WebDAV-Push notifications sent, by outcome",
+    ["result"],
+)

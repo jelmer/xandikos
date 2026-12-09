@@ -169,6 +169,9 @@ Service Discovery
     ``xandikos_itip_deliveries_total``
         Scheduling messages delivered, by ``transport`` (``inbox`` or
         ``imip``) and ``result``.
+    ``xandikos_push_notifications_total``
+        WebDAV-Push notifications, by ``result`` (``success``, ``gone``
+        or ``failure``).
 
 System Integration
 ~~~~~~~~~~~~~~~~~~
