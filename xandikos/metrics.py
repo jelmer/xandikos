@@ -47,5 +47,17 @@ except ModuleNotFoundError:
 
     Counter = Gauge = Histogram = _NoopMetric  # type: ignore[assignment,misc]
 
+
+# Label value used for request methods and REPORT types that the server does
+# not know about. These are chosen by the client, so using them as label
+# values verbatim would allow unbounded label cardinality.
+OTHER = "other"
+
 build_info = Gauge("xandikos_build_info", "Xandikos version", ["version"])
 build_info.labels(version_string).set(1)
+
+dav_request_duration = Histogram(
+    "xandikos_dav_request_duration_seconds",
+    "Time spent handling DAV requests",
+    ["method"],
+)
