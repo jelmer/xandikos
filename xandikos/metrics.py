@@ -61,3 +61,9 @@ dav_request_duration = Histogram(
     "Time spent handling DAV requests",
     ["method"],
 )
+
+dav_reports = Counter(
+    "xandikos_dav_reports_total",
+    "Number of REPORT requests, by report type",
+    ["report"],
+)

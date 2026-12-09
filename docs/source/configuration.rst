@@ -154,6 +154,8 @@ Service Discovery
         Always 1; the ``version`` label holds the running version.
     ``xandikos_dav_request_duration_seconds``
         Histogram of the time spent handling requests, by ``method``.
+    ``xandikos_dav_reports_total``
+        REPORT requests, by ``report`` type.
 
 System Integration
 ~~~~~~~~~~~~~~~~~~

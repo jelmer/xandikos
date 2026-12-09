@@ -3171,6 +3171,7 @@ class ReportMethod(Method):
         try:
             reporter = app.reporters[et.tag]
         except KeyError:
+            metrics.dav_reports.labels(metrics.OTHER).inc()
             logger.warning("Client requested unknown REPORT %s", et.tag)
             return _send_simple_dav_error(
                 request,
@@ -3178,6 +3179,7 @@ class ReportMethod(Method):
                 error=ET.Element("{DAV:}supported-report"),
                 description=f"Unknown report {et.tag}.",
             )
+        metrics.dav_reports.labels(et.tag).inc()
         if not reporter.supported_on(r):
             return _send_simple_dav_error(
                 request,
