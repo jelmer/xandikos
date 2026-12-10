@@ -49,7 +49,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any
 
-from . import webdav
+from . import metrics, webdav
 
 
 logger = logging.getLogger(__name__)
@@ -997,8 +997,14 @@ async def notify_subscribers(
             status = await deliver_push_message(keystore, sub, payload)
         except Exception as exc:  # noqa: BLE001 - notifications must never crash a request
             logger.warning("push delivery to %s raised: %s", sub.push_resource, exc)
+            metrics.push_notifications.labels("failure").inc()
             continue
-        if status in (404, 410):
+        if 200 <= status < 300:
+            metrics.push_notifications.labels("success").inc()
+        elif status not in (404, 410):
+            metrics.push_notifications.labels("failure").inc()
+        else:
+            metrics.push_notifications.labels("gone").inc()
             logger.info(
                 "push service returned %d for %s; removing subscription",
                 status,

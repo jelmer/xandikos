@@ -1,3 +1,9 @@
+0.4.12	UNRELEASED
+
+ * Export Xandikos-specific Prometheus metrics, listed under
+   ``--metrics-port`` in the configuration documentation.
+   (Jelmer Vernooĳ)
+
 0.4.11	2026-11-18
 
  * Set ``core.autocrlf=false`` in Git repositories created for

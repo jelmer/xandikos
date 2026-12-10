@@ -57,6 +57,7 @@ from xandikos import (
     milter,
     infit,
     itip,
+    metrics,
     quota,
     scheduling,
     sync,
@@ -478,6 +479,7 @@ class StoreBasedCollection:
         cls._change_listeners.append(callback)
 
     def _dispatch_change(self, kind: str, **details) -> None:
+        metrics.collection_changes.labels(kind).inc()
         for cb in list(self._change_listeners):
             try:
                 result = cb(self, kind, **details)
@@ -1881,6 +1883,7 @@ async def _deliver_status(
         backend, address, message, name_hint=None
     )
     if delivered:
+        metrics.itip_deliveries.labels("inbox", "success").inc()
         return itip.REQUEST_STATUS_SUCCESS
     return await _send_via_imip(backend, originator, address, message)
 
@@ -1921,7 +1924,9 @@ async def _send_via_imip(
         transport.send(email)
     except imip_transport_mod.IMIPTransportError as exc:
         logger.warning("iMIP delivery to %s failed: %s", recipient, exc)
+        metrics.itip_deliveries.labels("imip", "failure").inc()
         return itip.REQUEST_STATUS_TRANSPORT_UNAVAILABLE
+    metrics.itip_deliveries.labels("imip", "success").inc()
     return itip.REQUEST_STATUS_SENT
 
 
@@ -3186,6 +3191,7 @@ def basic_auth_middleware(htpasswd_file):
     from . import htpasswd as htpasswd_mod
 
     def _unauthorized() -> web.Response:
+        metrics.auth_failures.inc()
         return web.Response(
             status=401,
             text="Authentication required.\n",
@@ -3555,14 +3561,15 @@ async def main(options, parser):
     if options.metrics_port is not None:
         metrics_app = web.Application()
         try:
-            from aiohttp_openmetrics import metrics, metrics_middleware
+            from aiohttp_openmetrics import metrics as metrics_handler
+            from aiohttp_openmetrics import metrics_middleware
         except ModuleNotFoundError:
             logger.warning(
                 "aiohttp-openmetrics not found; /metrics will not be available."
             )
         else:
             app.middlewares.insert(0, metrics_middleware)
-            metrics_app.router.add_get("/metrics", metrics, name="metrics")
+            metrics_app.router.add_get("/metrics", metrics_handler, name="metrics")
 
         # For now, just always claim everything is okay.
         async def _health(request):

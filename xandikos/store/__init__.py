@@ -30,6 +30,7 @@ import threading
 from collections.abc import Sequence, Iterator
 from typing import Optional
 
+from .. import metrics
 from .config import is_metadata_file
 from .index import AutoIndexManager, IndexDict, IndexKey, IndexValueIterator
 
@@ -378,7 +379,9 @@ class Store:
             else:
                 present_keys = self.index_manager.find_present_keys(necessary_keys)
                 if present_keys is not None:
+                    metrics.store_filter_queries.labels("index").inc()
                     return self._iter_with_filter_indexes(filter, present_keys)
+        metrics.store_filter_queries.labels("naive").inc()
         return self._iter_with_filter_naive(filter)
 
     def _iter_with_filter_naive(
@@ -404,6 +407,7 @@ class Store:
                 file_values = self.index.get_values(name, etag, keys)
             except KeyError:
                 # Index values not yet present for this file.
+                metrics.index_lookups.labels("miss").inc()
                 file = self.get_file(name, content_type, etag)
                 try:
                     file_values = file.get_indexes(self.index.available_keys())
@@ -421,6 +425,7 @@ class Store:
                     if filter.check(name, file):
                         yield (name, file, etag)
             else:
+                metrics.index_lookups.labels("hit").inc()
                 if file_values is None:
                     continue
                 if self.double_check_indexes:

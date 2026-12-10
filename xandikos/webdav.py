@@ -33,6 +33,7 @@ import ipaddress
 from logging import getLogger
 import os
 import posixpath
+import time
 import urllib.parse
 import uuid
 from collections.abc import AsyncIterable, Callable, Iterable, Iterator, Sequence
@@ -43,6 +44,8 @@ from wsgiref.util import request_uri
 from xml.etree import ElementTree as ET
 
 from defusedxml.ElementTree import fromstring as xmlparse
+
+from . import metrics
 
 logger = getLogger("xandikos")
 
@@ -3168,6 +3171,7 @@ class ReportMethod(Method):
         try:
             reporter = app.reporters[et.tag]
         except KeyError:
+            metrics.dav_reports.labels(metrics.OTHER).inc()
             logger.warning("Client requested unknown REPORT %s", et.tag)
             return _send_simple_dav_error(
                 request,
@@ -3175,6 +3179,7 @@ class ReportMethod(Method):
                 error=ET.Element("{DAV:}supported-report"),
                 description=f"Unknown report {et.tag}.",
             )
+        metrics.dav_reports.labels(et.tag).inc()
         if not reporter.supported_on(r):
             return _send_simple_dav_error(
                 request,
@@ -3835,6 +3840,16 @@ class WebDAVApp:
         return header_user or None
 
     async def _handle_request(self, request, environ, start_response=None):
+        method = request.method if request.method in self.methods else metrics.OTHER
+        start_time = time.monotonic()
+        try:
+            return await self._dispatch_request(request, environ)
+        finally:
+            metrics.dav_request_duration.labels(method).observe(
+                time.monotonic() - start_time
+            )
+
+    async def _dispatch_request(self, request, environ):
         remote_user = self._resolve_remote_user(request, environ)
 
         if remote_user and hasattr(self.backend, "set_principal"):

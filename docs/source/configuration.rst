@@ -147,6 +147,32 @@ Service Discovery
 
     Example: ``--metrics-port 9090``
 
+    Besides the generic HTTP request metrics, the following metrics are
+    exported:
+
+    ``xandikos_build_info``
+        Always 1; the ``version`` label holds the running version.
+    ``xandikos_dav_request_duration_seconds``
+        Histogram of the time spent handling requests, by ``method``.
+    ``xandikos_dav_reports_total``
+        REPORT requests, by ``report`` type.
+    ``xandikos_store_filter_queries_total``
+        Filtered collection queries, by ``strategy``: ``index`` if the
+        index could be used, ``naive`` if every item had to be parsed.
+    ``xandikos_index_lookups_total``
+        Per-item index lookups during filtered queries, by ``result``
+        (``hit`` or ``miss``).
+    ``xandikos_collection_changes_total``
+        Changes to collections, by ``kind`` (``content`` or ``property``).
+    ``xandikos_auth_failures_total``
+        Requests rejected by the built-in HTTP Basic authentication.
+    ``xandikos_itip_deliveries_total``
+        Scheduling messages delivered, by ``transport`` (``inbox`` or
+        ``imip``) and ``result``.
+    ``xandikos_push_notifications_total``
+        WebDAV-Push notifications, by ``result`` (``success``, ``gone``
+        or ``failure``).
+
 System Integration
 ~~~~~~~~~~~~~~~~~~
 
