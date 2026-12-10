@@ -115,6 +115,7 @@ Xandikos has been tested and works with the following CalDAV/CardDAV clients:
 - `Thunderbird <https://www.thunderbird.net/>`_
 - `KashCal <https://f-droid.org/packages/org.onekash.kashcal>`_ (Android)
 - `Natel <https://natel.app/>`_ (web, contacts only)
+- `Deckloud Calendar <https://deckloud.com/calendar/>`_ (CalDAV: calendars and tasks)
 
 Dependencies
 ============
