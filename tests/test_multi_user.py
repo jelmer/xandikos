@@ -22,10 +22,12 @@
 import argparse
 import contextlib
 import io
+import logging
 import os
 import shutil
 import tempfile
 import unittest
+from wsgiref.util import setup_testing_defaults
 
 from xandikos.multi_user import (
     MultiUserFilesystemBackend,
@@ -40,6 +42,24 @@ from xandikos.store import (
     STORE_TYPE_SCHEDULE_INBOX,
 )
 from xandikos.webdav import ForbiddenError
+
+ALICE_EVENT_PATH = "/alice/calendars/calendar/event.ics"
+BOB_EVENT_PATH = "/bob/calendars/calendar/event.ics"
+
+
+def _event(owner: str) -> bytes:
+    return (
+        "BEGIN:VCALENDAR\r\n"
+        "VERSION:2.0\r\n"
+        "PRODID:-//Xandikos//Tests//EN\r\n"
+        "BEGIN:VEVENT\r\n"
+        f"UID:{owner}-event@example.com\r\n"
+        "DTSTAMP:20260101T000000Z\r\n"
+        "DTSTART:20260102T100000Z\r\n"
+        f"SUMMARY:{owner}\r\n"
+        "END:VEVENT\r\n"
+        "END:VCALENDAR\r\n"
+    ).encode()
 
 
 class MultiUserFilesystemBackendTests(unittest.TestCase):
@@ -1173,6 +1193,121 @@ class SecurityTests(unittest.TestCase):
             # But not on Bob's
             with self.assertRaises(ForbiddenError):
                 self.app.check_access(environ, "/bob/calendars/", method)
+
+
+class DestinationAuthorizationTests(unittest.TestCase):
+    """MOVE and COPY must not write outside the user's own principal."""
+
+    def setUp(self):
+        logging.disable(logging.WARNING)
+        self.addCleanup(logging.disable, logging.NOTSET)
+        self.test_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.test_dir)
+        self.backend = MultiUserFilesystemBackend(self.test_dir, create_defaults=True)
+        self.app = MultiUserXandikosApp(
+            self.backend,
+            current_user_principal="/%(REMOTE_USER)s/",
+            require_auth=True,
+        )
+        self.assertEqual(
+            "201 Created",
+            self._request("alice", "PUT", ALICE_EVENT_PATH, body=_event("alice"))[0],
+        )
+        self.assertEqual(
+            "201 Created",
+            self._request("bob", "PUT", BOB_EVENT_PATH, body=_event("bob"))[0],
+        )
+        code, self.bob_event = self._request("bob", "GET", BOB_EVENT_PATH)
+        self.assertEqual("200 OK", code)
+
+    def _request(self, user, method, path, body=b"", destination=None):
+        environ = {
+            "PATH_INFO": path,
+            "REQUEST_METHOD": method,
+            "REMOTE_USER": user,
+            "CONTENT_TYPE": "text/calendar",
+            "CONTENT_LENGTH": str(len(body)),
+            "wsgi.input": io.BytesIO(body),
+        }
+        if destination is not None:
+            environ["HTTP_DESTINATION"] = destination
+        setup_testing_defaults(environ)
+        environ["HTTP_HOST"] = "localhost"
+        codes = []
+
+        def start_response(code, headers):
+            codes.append(code)
+
+        contents = b"".join(self.app(environ, start_response))
+        return codes[0], contents
+
+    def _assert_bob_untouched(self):
+        code, contents = self._request("bob", "GET", BOB_EVENT_PATH)
+        self.assertEqual("200 OK", code)
+        self.assertEqual(self.bob_event, contents)
+
+    def test_copy_collection_within_own_principal(self):
+        code, _ = self._request(
+            "alice",
+            "COPY",
+            "/alice/calendars/calendar/",
+            destination="http://localhost/alice/calendars/my%20copy/",
+        )
+        self.assertEqual("201 Created", code)
+        self.assertIsNotNone(self.backend.get_resource("/alice/calendars/my copy"))
+
+    def test_copy_to_other_user(self):
+        code, _ = self._request(
+            "alice",
+            "COPY",
+            ALICE_EVENT_PATH,
+            destination=f"http://localhost{BOB_EVENT_PATH}",
+        )
+        self.assertEqual("403 Forbidden", code)
+        self._assert_bob_untouched()
+
+    def test_copy_to_other_user_via_encoded_dotdot(self):
+        code, _ = self._request(
+            "alice",
+            "COPY",
+            ALICE_EVENT_PATH,
+            destination=f"http://localhost/alice/%2e%2e{BOB_EVENT_PATH}",
+        )
+        self.assertEqual("403 Forbidden", code)
+        self._assert_bob_untouched()
+
+    def test_move_to_other_user_via_encoded_dotdot(self):
+        code, _ = self._request(
+            "alice",
+            "MOVE",
+            ALICE_EVENT_PATH,
+            destination=f"http://localhost/alice/%2e%2e{BOB_EVENT_PATH}",
+        )
+        self.assertEqual("403 Forbidden", code)
+        self._assert_bob_untouched()
+
+    def test_copy_to_other_user_via_encoded_slash(self):
+        code, _ = self._request(
+            "alice",
+            "COPY",
+            ALICE_EVENT_PATH,
+            destination=(
+                "http://localhost/alice/calendars/calendar/"
+                "..%2f..%2f..%2fbob%2fcalendars%2fcalendar%2fevent.ics"
+            ),
+        )
+        self.assertEqual("403 Forbidden", code)
+        self._assert_bob_untouched()
+
+    def test_copy_collection_to_other_user_via_encoded_dotdot(self):
+        code, _ = self._request(
+            "alice",
+            "COPY",
+            "/alice/calendars/calendar/",
+            destination="http://localhost/alice/%2e%2e/bob/calendars/stolen/",
+        )
+        self.assertEqual("403 Forbidden", code)
+        self.assertIsNone(self.backend.get_resource("/bob/calendars/stolen"))
 
 
 class PropfindAuthorizationTests(unittest.TestCase):
