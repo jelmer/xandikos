@@ -2784,11 +2784,18 @@ class MoveMethod(Method):
         if not dest_path.startswith("/"):
             dest_path = "/" + dest_path
 
-        # Check authorization for the destination path
-        app.check_access(environ, dest_path, request.method)
+        # Authorize the decoded path, since that is what gets resolved.
+        # Only the member split further down needs the encoded form.
+        try:
+            decoded_dest_path = urllib.parse.unquote(
+                dest_path, encoding="utf-8", errors="strict"
+            )
+        except UnicodeDecodeError as e:
+            raise BadRequestError("Invalid Destination header") from e
+        app.check_access(environ, decoded_dest_path, request.method)
 
         # Check if source and destination are the same
-        if source_path == dest_path:
+        if source_path == decoded_dest_path:
             return Response(
                 status=403,
                 reason="Forbidden",
@@ -2824,7 +2831,7 @@ class MoveMethod(Method):
             try:
                 # Use the backend's move_collection method
                 did_overwrite = await app.backend.move_collection(
-                    source_path, dest_path, overwrite
+                    source_path, decoded_dest_path, overwrite
                 )
                 # RFC 4918 Section 9.9.1: Return 204 when overwriting, 201 when creating new
                 if did_overwrite:
@@ -2978,11 +2985,18 @@ class CopyMethod(Method):
         if not dest_path.startswith("/"):
             dest_path = "/" + dest_path
 
-        # Check authorization for the destination path
-        app.check_access(environ, dest_path, request.method)
+        # Authorize the decoded path, since that is what gets resolved.
+        # Only the member split further down needs the encoded form.
+        try:
+            decoded_dest_path = urllib.parse.unquote(
+                dest_path, encoding="utf-8", errors="strict"
+            )
+        except UnicodeDecodeError as e:
+            raise BadRequestError("Invalid Destination header") from e
+        app.check_access(environ, decoded_dest_path, request.method)
 
         # Check if source and destination are the same
-        if source_path == dest_path:
+        if source_path == decoded_dest_path:
             return Response(
                 status=403,
                 reason="Forbidden",
@@ -3018,7 +3032,7 @@ class CopyMethod(Method):
                 if depth == "0":
                     # Shallow copy: create empty collection at destination
                     dest_container_path, dest_name = posixpath.split(
-                        dest_path.rstrip("/")
+                        decoded_dest_path.rstrip("/")
                     )
                     if not dest_container_path:
                         dest_container_path = "/"
@@ -3031,7 +3045,7 @@ class CopyMethod(Method):
                         )
 
                     # Check if destination exists
-                    if app.backend.get_resource(dest_path) is not None:
+                    if app.backend.get_resource(decoded_dest_path) is not None:
                         if not overwrite:
                             return Response(
                                 status=412,
@@ -3045,17 +3059,17 @@ class CopyMethod(Method):
                             remote_user=environ.get("REMOTE_USER"),
                             requester=request.headers.get("User-Agent"),
                         )
-                        app.backend.create_collection(dest_path)
+                        app.backend.create_collection(decoded_dest_path)
                         # RFC 4918 Section 9.8.5: Return 204 when overwriting
                         return Response(status=204, reason="No Content")
                     else:
                         # Create empty collection
-                        app.backend.create_collection(dest_path)
+                        app.backend.create_collection(decoded_dest_path)
                         return Response(status=201, reason="Created")
                 else:
                     # Deep copy: use the backend's copy_collection method
                     did_overwrite = await app.backend.copy_collection(
-                        source_path, dest_path, overwrite
+                        source_path, decoded_dest_path, overwrite
                     )
                     # RFC 4918 Section 9.8.5: Return 204 when overwriting, 201 when creating new
                     if did_overwrite:
