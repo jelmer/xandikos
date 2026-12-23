@@ -216,6 +216,30 @@ Thunderbird
 **Solution**: Use the full calendar URL instead of autodiscovery:
 ``https://dav.example.com/calendars/calendar``
 
+.. _thunderbird-client-side-scheduling:
+
+**Issue**: Thunderbird doesn't send invitations by email, and the "Prefer
+client-side email scheduling" checkbox in the calendar properties is disabled
+
+Since version 0.4.7, Xandikos correctly advertises support for server-side
+scheduling, so Thunderbird leaves sending invitations to the server. Xandikos
+only emails remote attendees if outbound iMIP is configured (see :doc:`imip`),
+which it isn't by default. Without it, "Prefer client-side email scheduling"
+needs to be enabled for Thunderbird to send the invitations itself.
+
+For calendars that were added before the server was upgraded to 0.4.7 or later,
+the checkbox can stay disabled even after selecting an email account for the
+calendar. This appears to be caused by Thunderbird caching the scheduling
+support of the server.
+
+**Solution**:
+
+1. Unsubscribe from the calendar in Thunderbird, and add it again
+2. Select an email account in the calendar properties
+3. Wait for the first sync to complete; the checkbox may still be disabled
+   until then
+4. Enable "Prefer client-side email scheduling"
+
 Debugging Tools
 ---------------
 
