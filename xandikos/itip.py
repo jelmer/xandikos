@@ -26,6 +26,7 @@ signature from iTIP-relevant properties — separately from the CalDAV
 plumbing in :mod:`xandikos.scheduling` that exposes them over HTTP.
 """
 
+import copy
 import datetime
 import hashlib
 
@@ -249,6 +250,63 @@ def _serialize_attendee_value(
     return _serialize_scheduling_value(value)
 
 
+def _addresses(comp: Component, name: str) -> list[PropTypes]:
+    """Return the ORGANIZER or ATTENDEE properties of *comp* as a list."""
+    value = comp.get(name, [])
+    return value if isinstance(value, list) else [value]
+
+
+def is_server_scheduled(address: PropTypes) -> bool:
+    """Return whether the server sends scheduling messages to *address*.
+
+    *address* is an ORGANIZER or ATTENDEE property. RFC 6638 7.1 defaults
+    SCHEDULE-AGENT to SERVER, and requires unrecognised values to be
+    treated like NONE.
+    """
+    return str(address.params.get("SCHEDULE-AGENT", "SERVER")).upper() == "SERVER"
+
+
+def server_scheduled_attendees(cal: Calendar) -> set[str]:
+    """Return the ATTENDEE addresses the server handles scheduling for."""
+    return {
+        str(attendee)
+        for comp in cal.subcomponents
+        if comp.name in SCHEDULING_COMPONENTS
+        for attendee in _addresses(comp, "ATTENDEE")
+        if is_server_scheduled(attendee)
+    }
+
+
+def replies_server_scheduled(cal: Calendar) -> bool:
+    """Return whether the server handles attendee replies for *cal*.
+
+    RFC 6638 3.2.2 has the SCHEDULE-AGENT on ORGANIZER decide this, and
+    requires the value to be the same across components.
+    """
+    return all(
+        is_server_scheduled(organizer)
+        for comp in cal.subcomponents
+        if comp.name in SCHEDULING_COMPONENTS
+        for organizer in _addresses(comp, "ORGANIZER")
+    )
+
+
+def _copy_for_message(comp: Component) -> Component:
+    """Copy *comp* for use in a scheduling message.
+
+    RFC 6638 7.1 forbids SCHEDULE-AGENT in scheduling messages.
+    """
+    clone = comp.copy()
+    for name in ("ORGANIZER", "ATTENDEE"):
+        if name not in clone:
+            continue
+        # Component.copy() shares the property values with the original.
+        clone[name] = copy.deepcopy(clone[name])
+        for address in _addresses(clone, name):
+            address.params.pop("SCHEDULE-AGENT", None)
+    return clone
+
+
 def build_itip_cancel(cal: Component) -> Calendar:
     """Build a METHOD:CANCEL VCALENDAR for *cal*.
 
@@ -263,7 +321,7 @@ def build_itip_cancel(cal: Component) -> Calendar:
     out["METHOD"] = "CANCEL"
     now = datetime.datetime.now(datetime.timezone.utc)
     for comp in cal.subcomponents:
-        clone = comp.copy()
+        clone = _copy_for_message(comp)
         if clone.name in SCHEDULING_COMPONENTS:
             clone["DTSTAMP"] = vDDDTypes(now)
             try:
@@ -292,7 +350,7 @@ def build_itip_request(cal: Component) -> Calendar:
     out["METHOD"] = "REQUEST"
     now = datetime.datetime.now(datetime.timezone.utc)
     for comp in cal.subcomponents:
-        clone = comp.copy()
+        clone = _copy_for_message(comp)
         if clone.name in SCHEDULING_COMPONENTS:
             clone["DTSTAMP"] = vDDDTypes(now)
         out.add_component(clone)
@@ -324,10 +382,10 @@ def build_itip_reply(cal: Component, attendee_address: str) -> Calendar:
         if comp.name not in SCHEDULING_COMPONENTS:
             out.add_component(comp.copy())
             continue
-        own_attendee = _find_attendee(comp, attendee_address)
+        clone = _copy_for_message(comp)
+        own_attendee = _find_attendee(clone, attendee_address)
         if own_attendee is None:
             continue
-        clone = comp.copy()
         clone["DTSTAMP"] = vDDDTypes(now)
         # Drop every ATTENDEE then add back just the replying user's.
         del clone["ATTENDEE"]
@@ -489,3 +547,25 @@ def preserve_partstats(existing: Calendar, incoming: Calendar) -> Calendar:
             if prior is not None:
                 a.params["PARTSTAT"] = prior
     return incoming
+
+
+def preserve_schedule_agent(existing: Calendar, incoming: Calendar) -> None:
+    """Copy SCHEDULE-AGENT on ORGANIZER from *existing* to *incoming*.
+
+    Scheduling messages never carry the parameter, so without this a
+    REQUEST would hand scheduling of the event back to the server. RFC
+    6638 7.1 requires the value to be the same on every ORGANIZER.
+    """
+    agents = [
+        organizer.params["SCHEDULE-AGENT"]
+        for comp in existing.subcomponents
+        if comp.name in SCHEDULING_COMPONENTS
+        for organizer in _addresses(comp, "ORGANIZER")
+        if "SCHEDULE-AGENT" in organizer.params
+    ]
+    if not agents:
+        return
+    for comp in incoming.subcomponents:
+        if comp.name in SCHEDULING_COMPONENTS:
+            for organizer in _addresses(comp, "ORGANIZER"):
+                organizer.params["SCHEDULE-AGENT"] = agents[0]

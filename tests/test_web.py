@@ -2221,6 +2221,26 @@ class InboxAutoProcessingTests(unittest.TestCase):
             self._calendar_events("/bob"),
         )
 
+    def test_request_resend_preserves_organizer_schedule_agent(self):
+        self._bob_calendar().store.import_one(
+            "event.ics",
+            "text/calendar",
+            [
+                self.INVITATION.replace(
+                    b"ORGANIZER:", b"ORGANIZER;SCHEDULE-AGENT=CLIENT:"
+                )
+            ],
+        )
+        edited = self.INVITATION.replace(b"SUMMARY:Sync", b"SUMMARY:Sync (rev)")
+        asyncio.run(
+            self._alice_calendar().pre_put_hook("event.ics", [edited], "text/calendar")
+        )
+        [(name, _ct, etag)] = self._bob_calendar().store.iter_with_etag()
+        raw = b"".join(self._bob_calendar().store._get_raw(name, etag))
+        [event] = Calendar.from_ical(raw.decode("utf-8")).subcomponents
+        self.assertEqual("Sync (rev)", str(event["SUMMARY"]))
+        self.assertEqual({"SCHEDULE-AGENT": "CLIENT"}, dict(event["ORGANIZER"].params))
+
     def test_cancel_marks_attendee_copy_cancelled(self):
         # Bob has accepted alice's invitation.
         self._bob_calendar().store.import_one(
@@ -3359,6 +3379,172 @@ class OutboundIMIPTests(unittest.TestCase):
             "1.1;Sent",
             params["mailto:carol@elsewhere.example"]["SCHEDULE-STATUS"],
         )
+
+    def _put(
+        self,
+        calendar: CalendarCollection,
+        body: bytes,
+        stored: bytes | None = None,
+    ) -> "list[bytes] | None":
+        if stored is not None:
+            calendar.store.import_one("event.ics", "text/calendar", [stored])
+        return asyncio.run(calendar.pre_put_hook("event.ics", [body], "text/calendar"))
+
+    def _sent(self) -> list[tuple[str, str]]:
+        """Return ``(recipient, iTIP method)`` for each email sent."""
+        return [
+            (msg["To"], msg.get_param("method", header="content-type"))
+            for msg in self.transport.sent
+        ]
+
+    def _with_agent(self, agent: bytes) -> bytes:
+        return self.EVENT_REMOTE_ATTENDEE.replace(
+            b"ATTENDEE:mailto:carol",
+            b"ATTENDEE;SCHEDULE-AGENT=" + agent + b":mailto:carol",
+        )
+
+    def test_organiser_schedule_agent_not_server(self):
+        # Unrecognised values are treated like NONE.
+        for agent in [b"CLIENT", b"client", b"NONE", b"X-OTHER"]:
+            with self.subTest(agent=agent):
+                rewritten = self._put(self._alice_calendar(), self._with_agent(agent))
+                self.assertIsNone(rewritten)
+                self.assertEqual([], self._sent())
+
+    def test_organiser_schedule_agent_server(self):
+        rewritten = self._put(self._alice_calendar(), self._with_agent(b"SERVER"))
+        self.assertEqual([("carol@elsewhere.example", "REQUEST")], self._sent())
+        self.assertNotIn("SCHEDULE-AGENT", self.transport.sent[0].get_content())
+        # The stored copy does keep the parameter.
+        params = self._stored_attendee_params(b"".join(rewritten))
+        self.assertEqual(
+            {"SCHEDULE-AGENT": "SERVER", "SCHEDULE-STATUS": "1.1;Sent"},
+            params["mailto:carol@elsewhere.example"],
+        )
+
+    def test_organiser_schedule_agent_is_per_attendee(self):
+        body = self._with_agent(b"CLIENT").replace(
+            b"END:VEVENT", b"ATTENDEE:mailto:erin@elsewhere.example\r\nEND:VEVENT"
+        )
+        rewritten = self._put(self._alice_calendar(), body)
+        self.assertEqual([("erin@elsewhere.example", "REQUEST")], self._sent())
+        params = self._stored_attendee_params(b"".join(rewritten))
+        self.assertEqual(
+            {
+                "mailto:carol@elsewhere.example": {"SCHEDULE-AGENT": "CLIENT"},
+                "mailto:erin@elsewhere.example": {"SCHEDULE-STATUS": "1.1;Sent"},
+            },
+            params,
+        )
+
+    def test_organiser_schedule_agent_server_to_client_sends_cancel(self):
+        self._put(
+            self._alice_calendar(),
+            self._with_agent(b"CLIENT"),
+            stored=self.EVENT_REMOTE_ATTENDEE,
+        )
+        self.assertEqual([("carol@elsewhere.example", "CANCEL")], self._sent())
+
+    def test_organiser_schedule_agent_client_to_server_sends_request(self):
+        self._put(
+            self._alice_calendar(),
+            self.EVENT_REMOTE_ATTENDEE,
+            stored=self._with_agent(b"CLIENT"),
+        )
+        self.assertEqual([("carol@elsewhere.example", "REQUEST")], self._sent())
+
+    def test_organiser_removing_client_scheduled_attendee_sends_nothing(self):
+        self._put(
+            self._alice_calendar(),
+            self.EVENT_REMOTE_ATTENDEE.replace(
+                b"ATTENDEE:mailto:carol@elsewhere.example\r\n", b""
+            ),
+            stored=self._with_agent(b"CLIENT"),
+        )
+        self.assertEqual([], self._sent())
+
+    def test_organiser_delete_schedule_agent_client_sends_nothing(self):
+        calendar = self._alice_calendar()
+        calendar.store.import_one(
+            "event.ics", "text/calendar", [self._with_agent(b"CLIENT")]
+        )
+        asyncio.run(calendar.pre_delete_hook("event.ics"))
+        self.assertEqual([], self._sent())
+
+    # Bob is invited by carol, who isn't on this server.
+    INVITATION = EVENT_REMOTE_ATTENDEE.replace(
+        b"ORGANIZER:mailto:alice@example.com",
+        b"ORGANIZER:mailto:carol@elsewhere.example",
+    ).replace(
+        b"ATTENDEE:mailto:carol@elsewhere.example",
+        b"ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.com",
+    )
+    INVITATION_CLIENT = INVITATION.replace(
+        b"ORGANIZER:", b"ORGANIZER;SCHEDULE-AGENT=CLIENT:"
+    )
+
+    def test_attendee_reply_schedule_agent_server(self):
+        invitation = self.INVITATION.replace(
+            b"ORGANIZER:", b"ORGANIZER;SCHEDULE-AGENT=SERVER:"
+        )
+        self._put(
+            self._bob_calendar(),
+            invitation.replace(b"NEEDS-ACTION", b"ACCEPTED"),
+            stored=invitation,
+        )
+        self.assertEqual([("carol@elsewhere.example", "REPLY")], self._sent())
+        self.assertNotIn("SCHEDULE-AGENT", self.transport.sent[0].get_content())
+
+    def test_attendee_reply_schedule_agent_client_sends_nothing(self):
+        accepted = self.INVITATION_CLIENT.replace(b"NEEDS-ACTION", b"ACCEPTED")
+        # The client may only set the parameter when it stores the reply.
+        for stored in [self.INVITATION_CLIENT, self.INVITATION]:
+            with self.subTest(stored=stored):
+                rewritten = self._put(self._bob_calendar(), accepted, stored=stored)
+                self.assertIsNone(rewritten)
+                self.assertEqual([], self._sent())
+
+    def test_attendee_client_scheduled_event_can_be_updated(self):
+        # With SCHEDULE-AGENT=CLIENT, the client is the one that applies
+        # updates from the organiser.
+        rewritten = self._put(
+            self._bob_calendar(),
+            self.INVITATION_CLIENT.replace(b"SUMMARY:Sync", b"SUMMARY:Moved"),
+            stored=self.INVITATION_CLIENT,
+        )
+        self.assertIsNone(rewritten)
+        self.assertEqual([], self._sent())
+
+    def test_attendee_duplicate_organizer(self):
+        # Not valid iCalendar, but it shouldn't crash the hook.
+        body = self.INVITATION.replace(
+            b"ORGANIZER:",
+            b"ORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:erin@elsewhere.example\r\n"
+            b"ORGANIZER:",
+        )
+        self.assertIsNone(self._put(self._bob_calendar(), body))
+        self.assertEqual([], self._sent())
+
+    def test_attendee_can_return_scheduling_to_server(self):
+        self._put(
+            self._bob_calendar(),
+            self.INVITATION.replace(b"NEEDS-ACTION", b"ACCEPTED"),
+            stored=self.INVITATION_CLIENT,
+        )
+        self.assertEqual([("carol@elsewhere.example", "REPLY")], self._sent())
+
+    def test_delegate_schedule_agent_client_sends_no_request(self):
+        delegated = self.INVITATION.replace(
+            b"ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.com\r\n",
+            b"ATTENDEE;PARTSTAT=DELEGATED;"
+            b'DELEGATED-TO="mailto:dave@elsewhere.example":'
+            b"mailto:bob@example.com\r\n"
+            b"ATTENDEE;SCHEDULE-AGENT=CLIENT;"
+            b'DELEGATED-FROM="mailto:bob@example.com":'
+            b"mailto:dave@elsewhere.example\r\n",
+        )
+        self._put(self._bob_calendar(), delegated, stored=self.INVITATION)
+        self.assertEqual([("carol@elsewhere.example", "REPLY")], self._sent())
 
     def test_transport_failure_marks_schedule_status_5_1(self):
         from xandikos import imip_transport

@@ -1063,6 +1063,7 @@ class ScheduleInbox(StoreBasedCollection, scheduling.ScheduleInbox):
             return
         member_name, member, existing_cal = existing
         merged = itip.preserve_partstats(existing_cal, new_cal)
+        itip.preserve_schedule_agent(existing_cal, merged)
         await _replace_member_body(member, merged)
         logger.info(
             "Inbox auto-apply: updated %s (%s) in %s for REQUEST",
@@ -1651,6 +1652,9 @@ class CalendarCollection(StoreBasedCollection, caldav.Calendar):
         If the new content's scheduling-signature matches the old, no
         iTIP traffic is generated — schedule-tag changes only on
         iTIP-relevant edits, and so does this hook.
+
+        Calendar users whose SCHEDULE-AGENT is not SERVER are never sent
+        anything (RFC 6638 §7.1).
         """
         if content_type != "text/calendar":
             return None
@@ -1703,10 +1707,16 @@ class CalendarCollection(StoreBasedCollection, caldav.Calendar):
             # own ATTENDEE entry. Adding an ATTENDEE that's a
             # delegate of the user (DELEGATED-FROM matching one of
             # own_addresses) is the documented exception
-            # (RFC 6638 §3.2.6).
+            # (RFC 6638 §3.2.6). None of this applies when the client
+            # handles scheduling for the event.
             old_was_organiser, _ = _organiser_attendees(old_cal, own_addresses)
             old_was_attendee = _own_attendee_address(old_cal, own_addresses) is not None
-            if old_was_attendee and not old_was_organiser:
+            if (
+                old_was_attendee
+                and not old_was_organiser
+                and itip.replies_server_scheduled(old_cal)
+                and itip.replies_server_scheduled(new_cal)
+            ):
                 self._reject_unauthorised_attendee_change(
                     new_cal, old_cal, own_addresses, new_delegates
                 )
@@ -1813,13 +1823,16 @@ class CalendarCollection(StoreBasedCollection, caldav.Calendar):
         ATTENDEE doesn't carry SCHEDULE-STATUS).
         """
         outcomes: dict[str, str] = {}
+        if not itip.replies_server_scheduled(new_cal):
+            return outcomes
         own_address = _own_attendee_address(new_cal, own_addresses)
 
         # RFC 6638 §3.2.6: when the user delegates to someone else,
         # the new delegate needs a REQUEST so they see the meeting.
-        if new_delegates:
+        recipients = new_delegates & itip.server_scheduled_attendees(new_cal)
+        if recipients:
             request = itip.build_itip_request(new_cal)
-            for address in new_delegates:
+            for address in recipients:
                 outcomes[address] = await _deliver_status(
                     self.backend, address, request, originator=own_address
                 )
@@ -1999,13 +2012,13 @@ def _consume_force_send(cal: Calendar) -> tuple[set[str], set[str], bool]:
 def _organiser_attendees(
     cal: Calendar, organiser_addresses: set[str]
 ) -> tuple[bool, set[str]]:
-    """Return (is_organiser, attendee_addresses) for *cal*.
+    """Return (is_organiser, server_scheduled_attendee_addresses) for *cal*.
 
     ``is_organiser`` is True iff at least one scheduling component lists
-    one of *organiser_addresses* as ORGANIZER. ``attendee_addresses``
-    collects every ATTENDEE that isn't the organiser themselves
-    (delivering iTIP back to the organiser's own inbox would just create
-    noise).
+    one of *organiser_addresses* as ORGANIZER. The addresses are those
+    of every ATTENDEE that the server handles scheduling for and that
+    isn't the organiser themselves (delivering iTIP back to the
+    organiser's own inbox would just create noise).
     """
     attendees: set[str] = set()
     is_organiser = False
@@ -2021,7 +2034,7 @@ def _organiser_attendees(
             comp_attendees = [comp_attendees]
         for a in comp_attendees:
             addr = str(a)
-            if addr not in organiser_addresses:
+            if addr not in organiser_addresses and itip.is_server_scheduled(a):
                 attendees.add(addr)
     return is_organiser, attendees
 
