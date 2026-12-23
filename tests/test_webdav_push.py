@@ -30,6 +30,7 @@ from unittest import mock
 from xml.etree import ElementTree as ET
 
 from xandikos import webdav, webdav_push
+from datetime import UTC
 
 try:
     import requests
@@ -998,7 +999,7 @@ class NotifySubscribersFilteringTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent, ["any-prop"])
 
     async def test_expired_subscription_is_evicted_not_delivered(self):
-        from datetime import datetime, timedelta, timezone
+        from datetime import datetime, timedelta
 
         self.store.put(
             webdav_push.Subscription(
@@ -1007,7 +1008,7 @@ class NotifySubscribersFilteringTests(unittest.IsolatedAsyncioTestCase):
                 content_encoding="aes128gcm",
                 p256dh=b"\x04" + b"\x00" * 64,
                 auth_secret=b"\x00" * 16,
-                expires=datetime.now(timezone.utc) - timedelta(hours=1),
+                expires=datetime.now(UTC) - timedelta(hours=1),
                 triggers=[webdav_push.Trigger(kind="content-update")],
             )
         )

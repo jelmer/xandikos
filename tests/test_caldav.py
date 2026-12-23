@@ -19,7 +19,7 @@
 
 import unittest
 from io import BytesIO
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, UTC
 from wsgiref.util import setup_testing_defaults
 
 from icalendar.cal import Calendar as ICalendar, Component
@@ -1011,19 +1011,19 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
     def _tzify(self, dt):
         """Convert datetime to UTC."""
         if dt.tzinfo is None:
-            return dt.replace(tzinfo=timezone.utc)
-        return dt.astimezone(timezone.utc)
+            return dt.replace(tzinfo=UTC)
+        return dt.astimezone(UTC)
 
     def test_single_vavailability(self):
         """Test processing a single VAVAILABILITY component."""
         vavail = Component()
         vavail.name = "VAVAILABILITY"
-        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
-        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc))
+        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
+        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=UTC))
         vavail.add("BUSYTYPE", "BUSY-UNAVAILABLE")
 
-        start = datetime(2024, 1, 1, 8, 0, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 1, 18, 0, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, 8, 0, tzinfo=UTC)
+        end = datetime(2024, 1, 1, 18, 0, tzinfo=UTC)
 
         periods = process_vavailability_components([vavail], start, end, self._tzify)
 
@@ -1031,8 +1031,8 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         self.assertEqual(
             periods[0],
             (
-                datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 9, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 17, 0, tzinfo=UTC),
                 "BUSY-UNAVAILABLE",
             ),
         )
@@ -1041,19 +1041,19 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         """Test VAVAILABILITY with AVAILABLE subcomponents."""
         vavail = Component()
         vavail.name = "VAVAILABILITY"
-        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
-        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc))
+        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
+        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=UTC))
         vavail.add("BUSYTYPE", "BUSY-UNAVAILABLE")
 
         # Add AVAILABLE period from 12:00 to 13:00
         available = Component()
         available.name = "AVAILABLE"
-        available.add("DTSTART", datetime(2024, 1, 1, 12, 0, tzinfo=timezone.utc))
-        available.add("DTEND", datetime(2024, 1, 1, 13, 0, tzinfo=timezone.utc))
+        available.add("DTSTART", datetime(2024, 1, 1, 12, 0, tzinfo=UTC))
+        available.add("DTEND", datetime(2024, 1, 1, 13, 0, tzinfo=UTC))
         vavail.add_component(available)
 
-        start = datetime(2024, 1, 1, 8, 0, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 1, 18, 0, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, 8, 0, tzinfo=UTC)
+        end = datetime(2024, 1, 1, 18, 0, tzinfo=UTC)
 
         periods = process_vavailability_components([vavail], start, end, self._tzify)
 
@@ -1062,16 +1062,16 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         self.assertEqual(
             periods[0],
             (
-                datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 12, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 9, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 12, 0, tzinfo=UTC),
                 "BUSY-UNAVAILABLE",
             ),
         )
         self.assertEqual(
             periods[1],
             (
-                datetime(2024, 1, 1, 13, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 13, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 17, 0, tzinfo=UTC),
                 "BUSY-UNAVAILABLE",
             ),
         )
@@ -1081,21 +1081,21 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         # Low priority (9) - busy all day
         vavail_low = Component()
         vavail_low.name = "VAVAILABILITY"
-        vavail_low.add("DTSTART", datetime(2024, 1, 1, 0, 0, tzinfo=timezone.utc))
-        vavail_low.add("DTEND", datetime(2024, 1, 2, 0, 0, tzinfo=timezone.utc))
+        vavail_low.add("DTSTART", datetime(2024, 1, 1, 0, 0, tzinfo=UTC))
+        vavail_low.add("DTEND", datetime(2024, 1, 2, 0, 0, tzinfo=UTC))
         vavail_low.add("BUSYTYPE", "BUSY-UNAVAILABLE")
         vavail_low.add("PRIORITY", 9)
 
         # High priority (1) - available 9-17
         vavail_high = Component()
         vavail_high.name = "VAVAILABILITY"
-        vavail_high.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
-        vavail_high.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc))
+        vavail_high.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
+        vavail_high.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=UTC))
         vavail_high.add("BUSYTYPE", "BUSY")
         vavail_high.add("PRIORITY", 1)
 
-        start = datetime(2024, 1, 1, 0, 0, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 2, 0, 0, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, 0, 0, tzinfo=UTC)
+        end = datetime(2024, 1, 2, 0, 0, tzinfo=UTC)
 
         periods = process_vavailability_components(
             [vavail_low, vavail_high], start, end, self._tzify
@@ -1106,24 +1106,24 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         self.assertEqual(
             periods[0],
             (
-                datetime(2024, 1, 1, 0, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 0, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 9, 0, tzinfo=UTC),
                 "BUSY-UNAVAILABLE",
             ),
         )
         self.assertEqual(
             periods[1],
             (
-                datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 9, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 17, 0, tzinfo=UTC),
                 "BUSY",
             ),
         )
         self.assertEqual(
             periods[2],
             (
-                datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 2, 0, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 17, 0, tzinfo=UTC),
+                datetime(2024, 1, 2, 0, 0, tzinfo=UTC),
                 "BUSY-UNAVAILABLE",
             ),
         )
@@ -1133,20 +1133,20 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         # Two components with same priority but different BUSYTYPE
         vavail1 = Component()
         vavail1.name = "VAVAILABILITY"
-        vavail1.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
-        vavail1.add("DTEND", datetime(2024, 1, 1, 12, 0, tzinfo=timezone.utc))
+        vavail1.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
+        vavail1.add("DTEND", datetime(2024, 1, 1, 12, 0, tzinfo=UTC))
         vavail1.add("BUSYTYPE", "BUSY-TENTATIVE")
         vavail1.add("PRIORITY", 5)
 
         vavail2 = Component()
         vavail2.name = "VAVAILABILITY"
-        vavail2.add("DTSTART", datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc))
-        vavail2.add("DTEND", datetime(2024, 1, 1, 11, 0, tzinfo=timezone.utc))
+        vavail2.add("DTSTART", datetime(2024, 1, 1, 10, 0, tzinfo=UTC))
+        vavail2.add("DTEND", datetime(2024, 1, 1, 11, 0, tzinfo=UTC))
         vavail2.add("BUSYTYPE", "BUSY")
         vavail2.add("PRIORITY", 5)
 
-        start = datetime(2024, 1, 1, 8, 0, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 1, 13, 0, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, 8, 0, tzinfo=UTC)
+        end = datetime(2024, 1, 1, 13, 0, tzinfo=UTC)
 
         periods = process_vavailability_components(
             [vavail1, vavail2], start, end, self._tzify
@@ -1165,8 +1165,8 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
             # Test string that can't be converted to int (simulate malformed input)
             vavail1 = Component()
             vavail1.name = "VAVAILABILITY"
-            vavail1.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
-            vavail1.add("DTEND", datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc))
+            vavail1.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
+            vavail1.add("DTEND", datetime(2024, 1, 1, 10, 0, tzinfo=UTC))
             vavail1.add("BUSYTYPE", "BUSY")
             # Manually add invalid priority to bypass icalendar validation
             vavail1["PRIORITY"] = "invalid"
@@ -1174,21 +1174,21 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
             # Test out-of-range priority (> 9)
             vavail2 = Component()
             vavail2.name = "VAVAILABILITY"
-            vavail2.add("DTSTART", datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc))
-            vavail2.add("DTEND", datetime(2024, 1, 1, 11, 0, tzinfo=timezone.utc))
+            vavail2.add("DTSTART", datetime(2024, 1, 1, 10, 0, tzinfo=UTC))
+            vavail2.add("DTEND", datetime(2024, 1, 1, 11, 0, tzinfo=UTC))
             vavail2.add("BUSYTYPE", "BUSY-UNAVAILABLE")
             vavail2.add("PRIORITY", 15)
 
             # Test negative priority
             vavail3 = Component()
             vavail3.name = "VAVAILABILITY"
-            vavail3.add("DTSTART", datetime(2024, 1, 1, 11, 0, tzinfo=timezone.utc))
-            vavail3.add("DTEND", datetime(2024, 1, 1, 12, 0, tzinfo=timezone.utc))
+            vavail3.add("DTSTART", datetime(2024, 1, 1, 11, 0, tzinfo=UTC))
+            vavail3.add("DTEND", datetime(2024, 1, 1, 12, 0, tzinfo=UTC))
             vavail3.add("BUSYTYPE", "BUSY-TENTATIVE")
             vavail3.add("PRIORITY", -5)
 
-            start = datetime(2024, 1, 1, 8, 0, tzinfo=timezone.utc)
-            end = datetime(2024, 1, 1, 13, 0, tzinfo=timezone.utc)
+            start = datetime(2024, 1, 1, 8, 0, tzinfo=UTC)
+            end = datetime(2024, 1, 1, 13, 0, tzinfo=UTC)
 
             periods = process_vavailability_components(
                 [vavail1, vavail2, vavail3], start, end, self._tzify
@@ -1210,39 +1210,39 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         # VAVAILABILITY from 9-17, but AVAILABLE extends beyond
         vavail = Component()
         vavail.name = "VAVAILABILITY"
-        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
-        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc))
+        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
+        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=UTC))
         vavail.add("BUSYTYPE", "BUSY")
 
         # AVAILABLE period that extends beyond parent (16:00-18:00)
         available1 = Component()
         available1.name = "AVAILABLE"
-        available1.add("DTSTART", datetime(2024, 1, 1, 16, 0, tzinfo=timezone.utc))
-        available1.add("DTEND", datetime(2024, 1, 1, 18, 0, tzinfo=timezone.utc))
+        available1.add("DTSTART", datetime(2024, 1, 1, 16, 0, tzinfo=UTC))
+        available1.add("DTEND", datetime(2024, 1, 1, 18, 0, tzinfo=UTC))
         vavail.add_component(available1)
 
         # AVAILABLE period completely outside parent (7:00-8:00)
         available2 = Component()
         available2.name = "AVAILABLE"
-        available2.add("DTSTART", datetime(2024, 1, 1, 7, 0, tzinfo=timezone.utc))
-        available2.add("DTEND", datetime(2024, 1, 1, 8, 0, tzinfo=timezone.utc))
+        available2.add("DTSTART", datetime(2024, 1, 1, 7, 0, tzinfo=UTC))
+        available2.add("DTEND", datetime(2024, 1, 1, 8, 0, tzinfo=UTC))
         vavail.add_component(available2)
 
         # Multiple overlapping AVAILABLE periods (10:00-12:00 and 11:00-13:00)
         available3 = Component()
         available3.name = "AVAILABLE"
-        available3.add("DTSTART", datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc))
-        available3.add("DTEND", datetime(2024, 1, 1, 12, 0, tzinfo=timezone.utc))
+        available3.add("DTSTART", datetime(2024, 1, 1, 10, 0, tzinfo=UTC))
+        available3.add("DTEND", datetime(2024, 1, 1, 12, 0, tzinfo=UTC))
         vavail.add_component(available3)
 
         available4 = Component()
         available4.name = "AVAILABLE"
-        available4.add("DTSTART", datetime(2024, 1, 1, 11, 0, tzinfo=timezone.utc))
-        available4.add("DTEND", datetime(2024, 1, 1, 13, 0, tzinfo=timezone.utc))
+        available4.add("DTSTART", datetime(2024, 1, 1, 11, 0, tzinfo=UTC))
+        available4.add("DTEND", datetime(2024, 1, 1, 13, 0, tzinfo=UTC))
         vavail.add_component(available4)
 
-        start = datetime(2024, 1, 1, 6, 0, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 1, 20, 0, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, 6, 0, tzinfo=UTC)
+        end = datetime(2024, 1, 1, 20, 0, tzinfo=UTC)
 
         periods = process_vavailability_components([vavail], start, end, self._tzify)
 
@@ -1255,16 +1255,16 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         self.assertEqual(
             periods[0],
             (
-                datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 9, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 10, 0, tzinfo=UTC),
                 "BUSY",
             ),
         )
         self.assertEqual(
             periods[1],
             (
-                datetime(2024, 1, 1, 13, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 16, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 13, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 16, 0, tzinfo=UTC),
                 "BUSY",
             ),
         )
@@ -1273,12 +1273,12 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         """Test handling of missing BUSYTYPE property."""
         vavail = Component()
         vavail.name = "VAVAILABILITY"
-        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
-        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc))
+        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
+        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=UTC))
         # No BUSYTYPE property
 
-        start = datetime(2024, 1, 1, 8, 0, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 1, 18, 0, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, 8, 0, tzinfo=UTC)
+        end = datetime(2024, 1, 1, 18, 0, tzinfo=UTC)
 
         periods = process_vavailability_components([vavail], start, end, self._tzify)
 
@@ -1291,37 +1291,37 @@ class ProcessVavailabilityComponentsTests(unittest.TestCase):
         # Priority 9 (lowest) - all day unavailable
         vavail1 = Component()
         vavail1.name = "VAVAILABILITY"
-        vavail1.add("DTSTART", datetime(2024, 1, 1, 0, 0, tzinfo=timezone.utc))
-        vavail1.add("DTEND", datetime(2024, 1, 2, 0, 0, tzinfo=timezone.utc))
+        vavail1.add("DTSTART", datetime(2024, 1, 1, 0, 0, tzinfo=UTC))
+        vavail1.add("DTEND", datetime(2024, 1, 2, 0, 0, tzinfo=UTC))
         vavail1.add("BUSYTYPE", "BUSY-UNAVAILABLE")
         vavail1.add("PRIORITY", 9)
 
         # Priority 5 (medium) - working hours tentative
         vavail2 = Component()
         vavail2.name = "VAVAILABILITY"
-        vavail2.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
-        vavail2.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc))
+        vavail2.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
+        vavail2.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=UTC))
         vavail2.add("BUSYTYPE", "BUSY-TENTATIVE")
         vavail2.add("PRIORITY", 5)
 
         # Priority 3 (higher) - lunch hour busy
         vavail3 = Component()
         vavail3.name = "VAVAILABILITY"
-        vavail3.add("DTSTART", datetime(2024, 1, 1, 12, 0, tzinfo=timezone.utc))
-        vavail3.add("DTEND", datetime(2024, 1, 1, 13, 0, tzinfo=timezone.utc))
+        vavail3.add("DTSTART", datetime(2024, 1, 1, 12, 0, tzinfo=UTC))
+        vavail3.add("DTEND", datetime(2024, 1, 1, 13, 0, tzinfo=UTC))
         vavail3.add("BUSYTYPE", "BUSY")
         vavail3.add("PRIORITY", 3)
 
         # Priority 1 (highest) - important meeting
         vavail4 = Component()
         vavail4.name = "VAVAILABILITY"
-        vavail4.add("DTSTART", datetime(2024, 1, 1, 14, 0, tzinfo=timezone.utc))
-        vavail4.add("DTEND", datetime(2024, 1, 1, 15, 0, tzinfo=timezone.utc))
+        vavail4.add("DTSTART", datetime(2024, 1, 1, 14, 0, tzinfo=UTC))
+        vavail4.add("DTEND", datetime(2024, 1, 1, 15, 0, tzinfo=UTC))
         vavail4.add("BUSYTYPE", "BUSY")
         vavail4.add("PRIORITY", 1)
 
-        start = datetime(2024, 1, 1, 0, 0, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 2, 0, 0, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, 0, 0, tzinfo=UTC)
+        end = datetime(2024, 1, 2, 0, 0, tzinfo=UTC)
 
         periods = process_vavailability_components(
             [vavail1, vavail2, vavail3, vavail4], start, end, self._tzify
@@ -1494,8 +1494,8 @@ class ClipPeriodToWindowTests(unittest.TestCase):
         from icalendar.prop import vPeriod
 
         self.vPeriod = vPeriod
-        self.window_start = datetime(2026, 6, 2, tzinfo=timezone.utc)
-        self.window_end = datetime(2026, 6, 4, tzinfo=timezone.utc)
+        self.window_start = datetime(2026, 6, 2, tzinfo=UTC)
+        self.window_end = datetime(2026, 6, 4, tzinfo=UTC)
 
     def _clip(self, p_start, p_end):
         from xandikos.caldav import _clip_period_to_window
@@ -1506,32 +1506,32 @@ class ClipPeriodToWindowTests(unittest.TestCase):
 
     def test_period_inside_window_passes_through(self):
         result = self._clip(
-            datetime(2026, 6, 2, 10, tzinfo=timezone.utc),
-            datetime(2026, 6, 2, 11, tzinfo=timezone.utc),
+            datetime(2026, 6, 2, 10, tzinfo=UTC),
+            datetime(2026, 6, 2, 11, tzinfo=UTC),
         )
-        self.assertEqual(datetime(2026, 6, 2, 10, tzinfo=timezone.utc), result.start)
-        self.assertEqual(datetime(2026, 6, 2, 11, tzinfo=timezone.utc), result.end)
+        self.assertEqual(datetime(2026, 6, 2, 10, tzinfo=UTC), result.start)
+        self.assertEqual(datetime(2026, 6, 2, 11, tzinfo=UTC), result.end)
 
     def test_period_overlapping_start_clips_at_start(self):
         result = self._clip(
-            datetime(2026, 6, 1, tzinfo=timezone.utc),
-            datetime(2026, 6, 3, tzinfo=timezone.utc),
+            datetime(2026, 6, 1, tzinfo=UTC),
+            datetime(2026, 6, 3, tzinfo=UTC),
         )
         self.assertEqual(self.window_start, result.start)
-        self.assertEqual(datetime(2026, 6, 3, tzinfo=timezone.utc), result.end)
+        self.assertEqual(datetime(2026, 6, 3, tzinfo=UTC), result.end)
 
     def test_period_overlapping_end_clips_at_end(self):
         result = self._clip(
-            datetime(2026, 6, 3, tzinfo=timezone.utc),
-            datetime(2026, 6, 5, tzinfo=timezone.utc),
+            datetime(2026, 6, 3, tzinfo=UTC),
+            datetime(2026, 6, 5, tzinfo=UTC),
         )
-        self.assertEqual(datetime(2026, 6, 3, tzinfo=timezone.utc), result.start)
+        self.assertEqual(datetime(2026, 6, 3, tzinfo=UTC), result.start)
         self.assertEqual(self.window_end, result.end)
 
     def test_period_straddling_clips_to_window(self):
         result = self._clip(
-            datetime(2026, 6, 1, tzinfo=timezone.utc),
-            datetime(2026, 6, 5, tzinfo=timezone.utc),
+            datetime(2026, 6, 1, tzinfo=UTC),
+            datetime(2026, 6, 5, tzinfo=UTC),
         )
         self.assertEqual(self.window_start, result.start)
         self.assertEqual(self.window_end, result.end)
@@ -1539,16 +1539,16 @@ class ClipPeriodToWindowTests(unittest.TestCase):
     def test_period_entirely_before_window_returns_none(self):
         self.assertIsNone(
             self._clip(
-                datetime(2026, 5, 30, tzinfo=timezone.utc),
-                datetime(2026, 6, 1, tzinfo=timezone.utc),
+                datetime(2026, 5, 30, tzinfo=UTC),
+                datetime(2026, 6, 1, tzinfo=UTC),
             )
         )
 
     def test_period_entirely_after_window_returns_none(self):
         self.assertIsNone(
             self._clip(
-                datetime(2026, 6, 5, tzinfo=timezone.utc),
-                datetime(2026, 6, 7, tzinfo=timezone.utc),
+                datetime(2026, 6, 5, tzinfo=UTC),
+                datetime(2026, 6, 7, tzinfo=UTC),
             )
         )
 
@@ -1557,7 +1557,7 @@ class ClipPeriodToWindowTests(unittest.TestCase):
         # is disjoint.
         self.assertIsNone(
             self._clip(
-                datetime(2026, 6, 1, tzinfo=timezone.utc),
+                datetime(2026, 6, 1, tzinfo=UTC),
                 self.window_start,
             )
         )
@@ -1567,8 +1567,8 @@ class ClipPeriodToWindowTests(unittest.TestCase):
 
         period = self.vPeriod(
             (
-                datetime(2026, 6, 1, tzinfo=timezone.utc),
-                datetime(2026, 6, 5, tzinfo=timezone.utc),
+                datetime(2026, 6, 1, tzinfo=UTC),
+                datetime(2026, 6, 5, tzinfo=UTC),
             )
         )
         period.params["FBTYPE"] = "BUSY-TENTATIVE"

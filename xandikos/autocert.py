@@ -50,7 +50,7 @@ def _generate(cert_path: str, key_path: str, hostname: str) -> None:
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hostname)])
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     cert = (
         x509.CertificateBuilder()
         .subject_name(subject)
@@ -101,7 +101,7 @@ def _needs_regeneration(cert_path: str) -> bool:
     except (OSError, ValueError):
         return True
     expiry = cert.not_valid_after_utc
-    threshold = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+    threshold = datetime.datetime.now(datetime.UTC) + datetime.timedelta(
         days=RENEWAL_THRESHOLD_DAYS
     )
     return expiry < threshold

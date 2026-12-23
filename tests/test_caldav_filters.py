@@ -20,7 +20,7 @@
 """Comprehensive filter combination tests for CalDAV calendar-query (RFC 4791 §9.7)."""
 
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from xandikos.icalendar import CalendarFilter, ICalendarFile
 
@@ -187,13 +187,13 @@ class CalDAVFilterCombinationTests(unittest.TestCase):
 
         RFC 4791 Section 9.9: Time range matching.
         """
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         (
             filter_obj.filter_subcomponent("VCALENDAR")
             .filter_subcomponent("VEVENT")
             .filter_time_range(
-                start=datetime(2026, 1, 15, 0, 0, 0, tzinfo=timezone.utc),
-                end=datetime(2026, 1, 16, 0, 0, 0, tzinfo=timezone.utc),
+                start=datetime(2026, 1, 15, 0, 0, 0, tzinfo=UTC),
+                end=datetime(2026, 1, 16, 0, 0, 0, tzinfo=UTC),
             )
         )
 
@@ -225,13 +225,13 @@ class CalDAVFilterCombinationTests(unittest.TestCase):
 
     def test_combined_comp_and_time_range(self):
         """Test combination of comp-filter and time-range."""
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         comp_filter = filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VEVENT"
         )
         comp_filter.filter_time_range(
-            start=datetime(2026, 1, 14, 0, 0, 0, tzinfo=timezone.utc),
-            end=datetime(2026, 1, 18, 0, 0, 0, tzinfo=timezone.utc),
+            start=datetime(2026, 1, 14, 0, 0, 0, tzinfo=UTC),
+            end=datetime(2026, 1, 18, 0, 0, 0, tzinfo=UTC),
         )
         comp_filter.filter_property("LOCATION")
 
@@ -343,13 +343,13 @@ class CalDAVFilterCombinationTests(unittest.TestCase):
 
         RFC 4791 Section 9.9: Time range with distant future end.
         """
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         (
             filter_obj.filter_subcomponent("VCALENDAR")
             .filter_subcomponent("VEVENT")
             .filter_time_range(
-                start=datetime(2026, 1, 16, 0, 0, 0, tzinfo=timezone.utc),
-                end=datetime(2030, 1, 1, 0, 0, 0, tzinfo=timezone.utc),
+                start=datetime(2026, 1, 16, 0, 0, 0, tzinfo=UTC),
+                end=datetime(2030, 1, 1, 0, 0, 0, tzinfo=UTC),
             )
         )
 
@@ -378,7 +378,7 @@ class CalDAVFilterCombinationTests(unittest.TestCase):
 
     def test_text_match_equals(self):
         """Test SUMMARY text-match with equals match type."""
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         comp_filter = filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VEVENT"
         )
@@ -392,7 +392,7 @@ class CalDAVFilterCombinationTests(unittest.TestCase):
 
     def test_text_match_starts_with(self):
         """Test SUMMARY text-match with starts-with match type."""
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         comp_filter = filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VEVENT"
         )
@@ -406,7 +406,7 @@ class CalDAVFilterCombinationTests(unittest.TestCase):
 
     def test_text_match_ends_with(self):
         """Test SUMMARY text-match with ends-with match type."""
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         comp_filter = filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VEVENT"
         )
@@ -420,7 +420,7 @@ class CalDAVFilterCombinationTests(unittest.TestCase):
 
     def test_text_match_contains_default(self):
         """Test SUMMARY text-match with default contains match type."""
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         comp_filter = filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VEVENT"
         )

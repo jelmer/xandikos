@@ -39,7 +39,7 @@ Run:
     pytest-benchmark compare <label1> <label2> --sort=fullname
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from xandikos.icalendar import CalendarFilter, MAX_EXPANSION_TIME
 
@@ -52,9 +52,9 @@ def _make_open_ended_filter(comp_name):
     The end is MAX_EXPANSION_TIME, matching the "no end" queries KOrganizer
     and DAVx5 issue for their VTODO/VJOURNAL/VEVENT calendar-query REPORTs.
     """
-    f = CalendarFilter(timezone.utc)
+    f = CalendarFilter(UTC)
     f.filter_subcomponent("VCALENDAR").filter_subcomponent(comp_name).filter_time_range(
-        datetime(2026, 4, 6, 0, 4, tzinfo=timezone.utc),
+        datetime(2026, 4, 6, 0, 4, tzinfo=UTC),
         MAX_EXPANSION_TIME,
     )
     return f

@@ -30,14 +30,14 @@ Scenarios:
   - Text-match filter on SUMMARY
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from xandikos.icalendar import CalendarFilter
 
 
 def _make_time_range_filter(start, end):
     """Create a CalendarFilter with a VEVENT time-range."""
-    f = CalendarFilter(timezone.utc)
+    f = CalendarFilter(UTC)
     comp = f.filter_subcomponent("VCALENDAR").filter_subcomponent("VEVENT")
     comp.filter_time_range(start, end)
     return f
@@ -45,7 +45,7 @@ def _make_time_range_filter(start, end):
 
 def _make_summary_filter(text):
     """Create a CalendarFilter matching SUMMARY text."""
-    f = CalendarFilter(timezone.utc)
+    f = CalendarFilter(UTC)
     comp = f.filter_subcomponent("VCALENDAR").filter_subcomponent("VEVENT")
     comp.filter_property("SUMMARY").filter_text_match(
         text, collation="i;unicode-casemap"
@@ -57,8 +57,8 @@ class TestTimeRangeSmallWindow:
     """REPORT with a time-range that matches ~31 items."""
 
     def _run(self, store):
-        start = datetime(2025, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2025, 2, 1, tzinfo=timezone.utc)
+        start = datetime(2025, 1, 1, tzinfo=UTC)
+        end = datetime(2025, 2, 1, tzinfo=UTC)
         filt = _make_time_range_filter(start, end)
         return list(store.iter_with_filter(filt))
 
@@ -101,8 +101,8 @@ class TestTimeRangeNoMatch:
 
     def _run(self, store):
         # All events start from 2025-01-01; pick a range well before that
-        start = datetime(2020, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2020, 2, 1, tzinfo=timezone.utc)
+        start = datetime(2020, 1, 1, tzinfo=UTC)
+        end = datetime(2020, 2, 1, tzinfo=UTC)
         filt = _make_time_range_filter(start, end)
         return list(store.iter_with_filter(filt))
 

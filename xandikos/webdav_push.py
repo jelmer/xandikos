@@ -46,7 +46,7 @@ import socket
 import tempfile
 import urllib.parse
 from collections.abc import Iterable
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from typing import Any
 
 from . import metrics, webdav
@@ -277,7 +277,7 @@ class Subscription:
         if self.expires is None:
             return False
         if now is None:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
         return self.expires <= now
 
     def to_dict(self) -> dict[str, Any]:
@@ -752,9 +752,7 @@ async def _handle_push_register(
         sub.id = existing.id
 
     if sub.expires is None:
-        sub.expires = (
-            datetime.now(timezone.utc).replace(microsecond=0) + _expires_offset()
-        )
+        sub.expires = datetime.now(UTC).replace(microsecond=0) + _expires_offset()
 
     store.put(sub)
     if _index is not None:
@@ -970,7 +968,7 @@ async def notify_subscribers(
         topic, sync_token=sync_token, changed_properties=changed_props
     )
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for sub in subs:
         if sub.is_expired(now):
             logger.debug("evicting expired subscription %s", sub.id)

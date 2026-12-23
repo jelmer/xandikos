@@ -1,7 +1,7 @@
 """Test for the time-range filtering regression in Store._iter_with_filter_indexes."""
 
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, UTC
 
 from xandikos.icalendar import (
     ICalendarFile,
@@ -92,10 +92,10 @@ class TimeRangeFilterRegressionTest(unittest.TestCase):
     def test_time_range_filter_without_indexes(self):
         """Test time-range filtering without indexes (naive path)."""
         # Create filter for Feb 12-13, 2000
-        start = datetime(2000, 2, 12, 0, 0, 0, tzinfo=timezone.utc)
-        end = datetime(2000, 2, 13, 0, 0, 0, tzinfo=timezone.utc)
+        start = datetime(2000, 2, 12, 0, 0, 0, tzinfo=UTC)
+        end = datetime(2000, 2, 13, 0, 0, 0, tzinfo=UTC)
 
-        cal_filter = CalendarFilter(timezone.utc)
+        cal_filter = CalendarFilter(UTC)
         comp_filter = ComponentFilter("VCALENDAR")
         event_filter = ComponentFilter("VEVENT")
         event_filter.time_range = ComponentTimeRangeMatcher(start, end, comp="VEVENT")
@@ -115,10 +115,10 @@ class TimeRangeFilterRegressionTest(unittest.TestCase):
         self.store.index_manager.indexing_threshold = 0
 
         # Create filter for Feb 12-13, 2000
-        start = datetime(2000, 2, 12, 0, 0, 0, tzinfo=timezone.utc)
-        end = datetime(2000, 2, 13, 0, 0, 0, tzinfo=timezone.utc)
+        start = datetime(2000, 2, 12, 0, 0, 0, tzinfo=UTC)
+        end = datetime(2000, 2, 13, 0, 0, 0, tzinfo=UTC)
 
-        cal_filter = CalendarFilter(timezone.utc)
+        cal_filter = CalendarFilter(UTC)
         comp_filter = ComponentFilter("VCALENDAR")
         event_filter = ComponentFilter("VEVENT")
         event_filter.time_range = ComponentTimeRangeMatcher(start, end, comp="VEVENT")
@@ -157,12 +157,12 @@ class TimeRangeFilterRegressionTest(unittest.TestCase):
     def test_check_from_indexes_behavior(self):
         """Test that check_from_indexes works properly with expanded indexes."""
         # Create a filter with a time range
-        cal_filter = CalendarFilter(timezone.utc)
+        cal_filter = CalendarFilter(UTC)
         comp_filter = ComponentFilter("VCALENDAR")
         event_filter = ComponentFilter("VEVENT")
         event_filter.time_range = ComponentTimeRangeMatcher(
-            datetime(2000, 2, 12, 0, 0, 0, tzinfo=timezone.utc),
-            datetime(2000, 2, 13, 0, 0, 0, tzinfo=timezone.utc),
+            datetime(2000, 2, 12, 0, 0, 0, tzinfo=UTC),
+            datetime(2000, 2, 13, 0, 0, 0, tzinfo=UTC),
             comp="VEVENT",
         )
         comp_filter.children.append(event_filter)
@@ -212,8 +212,8 @@ class TimeRangeFilterRegressionTest(unittest.TestCase):
         # Use a timezone with positive UTC offset (e.g. UTC+1)
         # This is the scenario that triggered the bug
         utc_plus_1 = timezone(timedelta(hours=1))
-        start = datetime(2001, 2, 1, 0, 0, 0, tzinfo=timezone.utc)
-        end = datetime(2001, 2, 2, 0, 0, 0, tzinfo=timezone.utc)
+        start = datetime(2001, 2, 1, 0, 0, 0, tzinfo=UTC)
+        end = datetime(2001, 2, 2, 0, 0, 0, tzinfo=UTC)
 
         cal_filter = CalendarFilter(utc_plus_1)
         comp_filter = ComponentFilter("VCALENDAR")

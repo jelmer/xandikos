@@ -38,7 +38,7 @@ import inspect
 import os
 import shutil
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 
 def _isolate_git_config() -> None:
@@ -135,7 +135,7 @@ def _import_one(store, name, content_type, data):
 def _populate_store(store, n):
     """Add *n* calendar events to *store*, return {name: etag} map."""
     store.load_extra_file_handler(ICalendarFile)
-    base_date = datetime(2025, 1, 1, 10, 0, 0, tzinfo=timezone.utc)
+    base_date = datetime(2025, 1, 1, 10, 0, 0, tzinfo=UTC)
     etags = {}
     for i in range(n):
         name = f"event-{i}.ics"

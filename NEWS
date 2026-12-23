@@ -1,5 +1,7 @@
 0.4.12	UNRELEASED
 
+ * Drop support for Python 3.10. (Jelmer Vernooĳ)
+
  * Add Python 3.15 support. (Jelmer Vernooĳ)
 
  * Export Xandikos-specific Prometheus metrics, listed under
