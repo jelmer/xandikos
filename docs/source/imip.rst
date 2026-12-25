@@ -15,7 +15,9 @@ A scheduling exchange has two halves:
 **Outbound iMIP**
    Xandikos turns local PUT/DELETE actions on calendar events into
    iTIP messages and emails them to remote attendees or organisers.
-   This is *off* by default; enable it with ``--imip-send``.
+   This is *off* by default; enable it with ``--imip-send``. If you
+   leave it off, clients need to send invitations themselves; see
+   :ref:`the notes on Thunderbird <thunderbird-client-side-scheduling>`.
 
 **Inbound iMIP**
    A remote organiser's mail arrives at the user's mailbox. Something
