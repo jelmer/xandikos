@@ -19,6 +19,7 @@
 
 import asyncio
 import unittest
+from unittest.mock import AsyncMock, Mock
 
 from xandikos.carddav import NAMESPACE, AddressDataProperty
 from xandikos.vcard import VCardFile, CardDAVFilter, parse_filter
@@ -173,6 +174,44 @@ class AddressbookMultigetReporterTests(unittest.TestCase):
 
         reporter = AddressbookMultiGetReporter()
         self.assertEqual(reporter.resource_type, ADDRESSBOOK_RESOURCE_TYPE)
+
+    def test_multiget_with_non_vcard(self):
+        """A non-vCard gets its own error without affecting other contacts."""
+        from xandikos.carddav import AddressbookMultiGetReporter
+
+        reporter = AddressbookMultiGetReporter()
+        card = Mock()
+        card.get_content_type.return_value = "text/vcard"
+        card.get_body = AsyncMock(return_value=[EXAMPLE_VCARD1])
+        readme = Mock()
+        readme.get_content_type.return_value = "text/plain"
+        resources = {"/README": readme, "/contact.vcf": card}
+        body = ET.Element(reporter.name)
+        prop = ET.SubElement(body, "{DAV:}prop")
+        ET.SubElement(prop, "{%s}address-data" % NAMESPACE)
+        for href in resources:
+            ET.SubElement(body, "{DAV:}href").text = href
+
+        response = asyncio.run(
+            reporter.report(
+                environ={},
+                body=body,
+                resources_by_hrefs=lambda hrefs: [(h, resources[h]) for h in hrefs],
+                properties={},
+                base_href="/",
+                resource=None,
+                depth="0",
+                strict=True,
+            )
+        )
+        self.assertEqual(response.status, 207)
+        root = ET.fromstring(b"".join(response.body))
+        results = {el.findtext("{DAV:}href"): el for el in root}
+        self.assertEqual(
+            results["/README"].findtext("{DAV:}status"), "HTTP/1.1 404 Not Found"
+        )
+        data = results["/contact.vcf"].findtext(".//{%s}address-data" % NAMESPACE)
+        self.assertEqual(data, EXAMPLE_VCARD1.decode())
 
     def test_depth_header_ignored(self):
         """Test that the Depth header is ignored, even in strict mode.
