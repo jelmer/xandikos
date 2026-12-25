@@ -283,6 +283,18 @@ representation) and triggers the appropriate delivery: REQUEST on
 the organiser path, REPLY on the attendee path. Unrecognised values
 are silently dropped per the spec.
 
+SCHEDULE-AGENT (§7.1)
+^^^^^^^^^^^^^^^^^^^^^
+
+The server only sends iTIP messages to calendar users whose
+SCHEDULE-AGENT is SERVER, the default. CLIENT, NONE and unrecognised
+values all suppress delivery, per ATTENDEE on the organiser path and
+through ORGANIZER on the attendee path. Switching an ATTENDEE from
+SERVER to another value sends them a CANCEL, and switching back sends
+a REQUEST (§3.2.1.2). When ORGANIZER isn't marked SERVER, the
+attendee-write restriction isn't applied either. The parameter is
+stripped from outgoing messages.
+
 Attendee delegation (§3.2.6)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

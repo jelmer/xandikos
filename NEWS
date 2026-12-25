@@ -6,6 +6,11 @@
    ``--metrics-port`` in the configuration documentation.
    (Jelmer Vernooĳ)
 
+ * Honour ``SCHEDULE-AGENT`` (RFC 6638 7.1). Attendees and organisers
+   marked ``CLIENT`` or ``NONE`` are no longer sent scheduling messages
+   by the server, which could lead to duplicate invitations when the
+   client also sent them. (Jelmer Vernooĳ)
+
 0.4.11	2026-11-18
 
  * Set ``core.autocrlf=false`` in Git repositories created for
