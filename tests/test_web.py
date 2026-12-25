@@ -40,6 +40,7 @@ from xandikos.web import (
     XandikosApp,
     web_url,
 )
+from datetime import UTC
 
 EXAMPLE_VTIMEZONE = """\
 BEGIN:VCALENDAR
@@ -1374,17 +1375,17 @@ class ScheduleOutboxLookupTests(unittest.TestCase):
 
     def test_returns_none_for_unknown_attendee(self):
         outbox = self._outbox()
-        from datetime import datetime, timezone
+        from datetime import datetime
 
-        start = datetime(2026, 6, 1, tzinfo=timezone.utc)
-        end = datetime(2026, 6, 2, tzinfo=timezone.utc)
+        start = datetime(2026, 6, 1, tzinfo=UTC)
+        end = datetime(2026, 6, 2, tzinfo=UTC)
         result = asyncio.run(
             outbox.get_attendee_busy_periods("mailto:stranger@example.com", start, end)
         )
         self.assertIsNone(result)
 
     def test_returns_periods_for_principal_address(self):
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         self._put_event(
             b"BEGIN:VCALENDAR\r\n"
@@ -1400,8 +1401,8 @@ class ScheduleOutboxLookupTests(unittest.TestCase):
             b"END:VCALENDAR\r\n"
         )
         outbox = self._outbox()
-        start = datetime(2026, 6, 1, tzinfo=timezone.utc)
-        end = datetime(2026, 6, 2, tzinfo=timezone.utc)
+        start = datetime(2026, 6, 1, tzinfo=UTC)
+        end = datetime(2026, 6, 2, tzinfo=UTC)
         result = asyncio.run(
             outbox.get_attendee_busy_periods("mailto:user@example.com", start, end)
         )
@@ -1411,7 +1412,7 @@ class ScheduleOutboxLookupTests(unittest.TestCase):
 
     def test_multiday_event_clipped_to_query_window(self):
         # RFC 4791 §7.10: response periods must fall within the time-range.
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         self._put_event(
             b"BEGIN:VCALENDAR\r\n"
@@ -1427,8 +1428,8 @@ class ScheduleOutboxLookupTests(unittest.TestCase):
             b"END:VCALENDAR\r\n"
         )
         outbox = self._outbox()
-        start = datetime(2026, 6, 2, tzinfo=timezone.utc)
-        end = datetime(2026, 6, 4, tzinfo=timezone.utc)
+        start = datetime(2026, 6, 2, tzinfo=UTC)
+        end = datetime(2026, 6, 4, tzinfo=UTC)
         result = asyncio.run(
             outbox.get_attendee_busy_periods("mailto:user@example.com", start, end)
         )
@@ -1439,7 +1440,7 @@ class ScheduleOutboxLookupTests(unittest.TestCase):
     def test_finds_principal_when_outbox_not_directly_under_principal(self):
         # If the outbox lives at e.g. /user/scheduling/outbox rather than
         # /user/outbox, the lookup must still walk up to find the principal.
-        from datetime import datetime, timezone
+        from datetime import datetime
         from xandikos.store import STORE_TYPE_SCHEDULE_OUTBOX
 
         self._put_event(
@@ -1460,8 +1461,8 @@ class ScheduleOutboxLookupTests(unittest.TestCase):
         nested.store.set_type(STORE_TYPE_SCHEDULE_OUTBOX)
         outbox = self.backend.get_resource("/user/scheduling/outbox")
 
-        start = datetime(2026, 6, 1, tzinfo=timezone.utc)
-        end = datetime(2026, 6, 2, tzinfo=timezone.utc)
+        start = datetime(2026, 6, 1, tzinfo=UTC)
+        end = datetime(2026, 6, 2, tzinfo=UTC)
         result = asyncio.run(
             outbox.get_attendee_busy_periods("mailto:user@example.com", start, end)
         )
@@ -2485,13 +2486,13 @@ class FreeBusyTranspAndDeclinedTests(unittest.TestCase):
         return self.backend.get_resource(path)
 
     def _query(self):
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         return asyncio.run(
             self._outbox().get_attendee_busy_periods(
                 "mailto:user@example.com",
-                datetime(2026, 6, 1, tzinfo=timezone.utc),
-                datetime(2026, 6, 2, tzinfo=timezone.utc),
+                datetime(2026, 6, 1, tzinfo=UTC),
+                datetime(2026, 6, 2, tzinfo=UTC),
             )
         )
 

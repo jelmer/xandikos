@@ -20,7 +20,7 @@
 """Tests for xandikos.icalendar."""
 
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, UTC
 from zoneinfo import ZoneInfo
 
 from icalendar.cal import Calendar, Event, Alarm, Todo
@@ -869,8 +869,8 @@ END:VCALENDAR"""
         filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VTODO"
         ).filter_time_range(
-            start=datetime(2026, 5, 14, tzinfo=timezone.utc),
-            end=datetime(2026, 5, 21, tzinfo=timezone.utc),
+            start=datetime(2026, 5, 14, tzinfo=UTC),
+            end=datetime(2026, 5, 21, tzinfo=UTC),
         )
 
         # Non-indexed path: expand_calendar_rrule skips the bad component.
@@ -1869,8 +1869,8 @@ class ApplyTimeRangeVeventTests(unittest.TestCase):
         self.assertRaises(
             MissingProperty,
             apply_time_range_vevent,
-            datetime.now(timezone.utc),
-            datetime.now(timezone.utc),
+            datetime.now(UTC),
+            datetime.now(UTC),
             ev,
             self._tzify,
         )
@@ -1883,13 +1883,13 @@ class ApplyTimeRangeVtodoTests(unittest.TestCase):
     def test_dtstart_and_due_outside_range(self):
         """VTODO with DTSTART and DUE entirely after the search range."""
         todo = Todo()
-        todo.add("DTSTART", datetime(2000, 3, 15, 12, 0, 0, tzinfo=timezone.utc))
-        todo.add("DUE", datetime(2000, 3, 15, 13, 0, 0, tzinfo=timezone.utc))
+        todo.add("DTSTART", datetime(2000, 3, 15, 12, 0, 0, tzinfo=UTC))
+        todo.add("DUE", datetime(2000, 3, 15, 13, 0, 0, tzinfo=UTC))
 
         self.assertFalse(
             apply_time_range_vtodo(
-                datetime(2000, 1, 9, tzinfo=timezone.utc),
-                datetime(2000, 1, 10, tzinfo=timezone.utc),
+                datetime(2000, 1, 9, tzinfo=UTC),
+                datetime(2000, 1, 10, tzinfo=UTC),
                 todo,
                 self._tzify,
             )
@@ -1898,13 +1898,13 @@ class ApplyTimeRangeVtodoTests(unittest.TestCase):
     def test_dtstart_and_due_before_range(self):
         """VTODO with DTSTART and DUE entirely before the search range."""
         todo = Todo()
-        todo.add("DTSTART", datetime(2000, 1, 1, 12, 0, 0, tzinfo=timezone.utc))
-        todo.add("DUE", datetime(2000, 1, 2, 12, 0, 0, tzinfo=timezone.utc))
+        todo.add("DTSTART", datetime(2000, 1, 1, 12, 0, 0, tzinfo=UTC))
+        todo.add("DUE", datetime(2000, 1, 2, 12, 0, 0, tzinfo=UTC))
 
         self.assertFalse(
             apply_time_range_vtodo(
-                datetime(2000, 3, 1, tzinfo=timezone.utc),
-                datetime(2000, 3, 2, tzinfo=timezone.utc),
+                datetime(2000, 3, 1, tzinfo=UTC),
+                datetime(2000, 3, 2, tzinfo=UTC),
                 todo,
                 self._tzify,
             )
@@ -1913,13 +1913,13 @@ class ApplyTimeRangeVtodoTests(unittest.TestCase):
     def test_dtstart_and_due_overlapping_range(self):
         """VTODO with DTSTART and DUE overlapping the search range."""
         todo = Todo()
-        todo.add("DTSTART", datetime(2000, 1, 5, tzinfo=timezone.utc))
-        todo.add("DUE", datetime(2000, 1, 15, tzinfo=timezone.utc))
+        todo.add("DTSTART", datetime(2000, 1, 5, tzinfo=UTC))
+        todo.add("DUE", datetime(2000, 1, 15, tzinfo=UTC))
 
         self.assertTrue(
             apply_time_range_vtodo(
-                datetime(2000, 1, 9, tzinfo=timezone.utc),
-                datetime(2000, 1, 10, tzinfo=timezone.utc),
+                datetime(2000, 1, 9, tzinfo=UTC),
+                datetime(2000, 1, 10, tzinfo=UTC),
                 todo,
                 self._tzify,
             )
@@ -1928,13 +1928,13 @@ class ApplyTimeRangeVtodoTests(unittest.TestCase):
     def test_dtstart_and_due_containing_range(self):
         """Search range entirely within VTODO's DTSTART..DUE."""
         todo = Todo()
-        todo.add("DTSTART", datetime(2000, 1, 1, tzinfo=timezone.utc))
-        todo.add("DUE", datetime(2000, 2, 1, tzinfo=timezone.utc))
+        todo.add("DTSTART", datetime(2000, 1, 1, tzinfo=UTC))
+        todo.add("DUE", datetime(2000, 2, 1, tzinfo=UTC))
 
         self.assertTrue(
             apply_time_range_vtodo(
-                datetime(2000, 1, 9, tzinfo=timezone.utc),
-                datetime(2000, 1, 10, tzinfo=timezone.utc),
+                datetime(2000, 1, 9, tzinfo=UTC),
+                datetime(2000, 1, 10, tzinfo=UTC),
                 todo,
                 self._tzify,
             )
@@ -1951,14 +1951,14 @@ class ApplyTimeRangeVavailabilityTests(unittest.TestCase):
 
         vavail = Component()
         vavail.name = "VAVAILABILITY"
-        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
-        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=timezone.utc))
+        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
+        vavail.add("DTEND", datetime(2024, 1, 1, 17, 0, tzinfo=UTC))
 
         # Time range that overlaps
         self.assertTrue(
             apply_time_range_vavailability(
-                datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 11, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 10, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 11, 0, tzinfo=UTC),
                 vavail,
                 self._tzify,
             )
@@ -1967,8 +1967,8 @@ class ApplyTimeRangeVavailabilityTests(unittest.TestCase):
         # Time range before availability
         self.assertFalse(
             apply_time_range_vavailability(
-                datetime(2024, 1, 1, 7, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 8, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 7, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 8, 0, tzinfo=UTC),
                 vavail,
                 self._tzify,
             )
@@ -1977,8 +1977,8 @@ class ApplyTimeRangeVavailabilityTests(unittest.TestCase):
         # Time range after availability
         self.assertFalse(
             apply_time_range_vavailability(
-                datetime(2024, 1, 1, 18, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 19, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 18, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 19, 0, tzinfo=UTC),
                 vavail,
                 self._tzify,
             )
@@ -1990,14 +1990,14 @@ class ApplyTimeRangeVavailabilityTests(unittest.TestCase):
 
         vavail = Component()
         vavail.name = "VAVAILABILITY"
-        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
+        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
         vavail.add("DURATION", vDuration(timedelta(hours=8)))
 
         # Time range that overlaps
         self.assertTrue(
             apply_time_range_vavailability(
-                datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 11, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 10, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 11, 0, tzinfo=UTC),
                 vavail,
                 self._tzify,
             )
@@ -2009,13 +2009,13 @@ class ApplyTimeRangeVavailabilityTests(unittest.TestCase):
 
         vavail = Component()
         vavail.name = "VAVAILABILITY"
-        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=timezone.utc))
+        vavail.add("DTSTART", datetime(2024, 1, 1, 9, 0, tzinfo=UTC))
 
         # Any time range after dtstart should match
         self.assertTrue(
             apply_time_range_vavailability(
-                datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 11, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 10, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 11, 0, tzinfo=UTC),
                 vavail,
                 self._tzify,
             )
@@ -2024,8 +2024,8 @@ class ApplyTimeRangeVavailabilityTests(unittest.TestCase):
         # Time range before dtstart should not match
         self.assertFalse(
             apply_time_range_vavailability(
-                datetime(2024, 1, 1, 7, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 8, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 7, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 8, 0, tzinfo=UTC),
                 vavail,
                 self._tzify,
             )
@@ -2041,8 +2041,8 @@ class ApplyTimeRangeVavailabilityTests(unittest.TestCase):
         # Should always match when no time properties
         self.assertTrue(
             apply_time_range_vavailability(
-                datetime(2024, 1, 1, 10, 0, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 11, 0, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 10, 0, tzinfo=UTC),
+                datetime(2024, 1, 1, 11, 0, tzinfo=UTC),
                 vavail,
                 self._tzify,
             )
@@ -2054,14 +2054,14 @@ class ApplyTimeRangeVavailabilityTests(unittest.TestCase):
 
         available = Component()
         available.name = "AVAILABLE"
-        available.add("DTSTART", datetime(2024, 1, 1, 12, 0, tzinfo=timezone.utc))
-        available.add("DTEND", datetime(2024, 1, 1, 13, 0, tzinfo=timezone.utc))
+        available.add("DTSTART", datetime(2024, 1, 1, 12, 0, tzinfo=UTC))
+        available.add("DTEND", datetime(2024, 1, 1, 13, 0, tzinfo=UTC))
 
         # Should use same logic as VAVAILABILITY
         self.assertTrue(
             apply_time_range_available(
-                datetime(2024, 1, 1, 12, 30, tzinfo=timezone.utc),
-                datetime(2024, 1, 1, 12, 45, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, 12, 30, tzinfo=UTC),
+                datetime(2024, 1, 1, 12, 45, tzinfo=UTC),
                 available,
                 self._tzify,
             )
@@ -2229,8 +2229,8 @@ END:VCALENDAR"""
         cal = Calendar.from_ical(test_ical)
 
         # Expand the calendar
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 15, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        end = datetime(2024, 1, 15, tzinfo=UTC)
 
         expanded = expand_calendar_rrule(cal, start, end)
 
@@ -2241,22 +2241,22 @@ END:VCALENDAR"""
         # Verify the excluded dates are not present
         event_dates = sorted([ev["DTSTART"].dt for ev in events])
         excluded_dates = [
-            datetime(2024, 1, 2, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 3, 10, 0, 0, tzinfo=timezone.utc),
+            datetime(2024, 1, 2, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 3, 10, 0, 0, tzinfo=UTC),
         ]
         for excluded in excluded_dates:
             self.assertNotIn(excluded, event_dates)
 
         # Verify the included dates are correct
         expected_dates = [
-            datetime(2024, 1, 1, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 4, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 5, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 6, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 7, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 8, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 9, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 10, 10, 0, 0, tzinfo=timezone.utc),
+            datetime(2024, 1, 1, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 4, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 5, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 6, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 7, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 8, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 9, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 10, 10, 0, 0, tzinfo=UTC),
         ]
         self.assertEqual(event_dates, expected_dates)
 
@@ -2287,8 +2287,8 @@ END:VCALENDAR"""
         cal = Calendar.from_ical(test_ical)
 
         # Expand the calendar
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 15, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        end = datetime(2024, 1, 15, tzinfo=UTC)
 
         expanded = expand_calendar_rrule(cal, start, end)
 
@@ -2299,19 +2299,19 @@ END:VCALENDAR"""
         # Verify the excluded dates are not present
         event_dates = sorted([ev["DTSTART"].dt for ev in events])
         excluded_dates = [
-            datetime(2024, 1, 2, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 3, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 5, 10, 0, 0, tzinfo=timezone.utc),
+            datetime(2024, 1, 2, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 3, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 5, 10, 0, 0, tzinfo=UTC),
         ]
         for excluded in excluded_dates:
             self.assertNotIn(excluded, event_dates)
 
         # Verify the included dates are correct
         expected_dates = [
-            datetime(2024, 1, 1, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 4, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 6, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 7, 10, 0, 0, tzinfo=timezone.utc),
+            datetime(2024, 1, 1, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 4, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 6, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 7, 10, 0, 0, tzinfo=UTC),
         ]
         self.assertEqual(event_dates, expected_dates)
 
@@ -2340,8 +2340,8 @@ END:VCALENDAR"""
         cal = Calendar.from_ical(test_ical)
 
         # Expand the calendar
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 31, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        end = datetime(2024, 1, 31, tzinfo=UTC)
 
         expanded = expand_calendar_rrule(cal, start, end)
 
@@ -2352,10 +2352,10 @@ END:VCALENDAR"""
         # Verify all dates are present
         event_dates = sorted([ev["DTSTART"].dt for ev in events])
         expected_dates = [
-            datetime(2024, 1, 1, 10, 0, 0, tzinfo=timezone.utc),  # RRULE
-            datetime(2024, 1, 8, 10, 0, 0, tzinfo=timezone.utc),  # RRULE
-            datetime(2024, 1, 10, 10, 0, 0, tzinfo=timezone.utc),  # RDATE
-            datetime(2024, 1, 20, 10, 0, 0, tzinfo=timezone.utc),  # RDATE
+            datetime(2024, 1, 1, 10, 0, 0, tzinfo=UTC),  # RRULE
+            datetime(2024, 1, 8, 10, 0, 0, tzinfo=UTC),  # RRULE
+            datetime(2024, 1, 10, 10, 0, 0, tzinfo=UTC),  # RDATE
+            datetime(2024, 1, 20, 10, 0, 0, tzinfo=UTC),  # RDATE
         ]
         self.assertEqual(event_dates, expected_dates)
 
@@ -2376,19 +2376,19 @@ END:VTODO
 END:VCALENDAR"""
 
         cal = Calendar.from_ical(test_ical)
-        start = datetime(2000, 2, 1, tzinfo=timezone.utc)
-        end = datetime(2000, 3, 1, tzinfo=timezone.utc)
+        start = datetime(2000, 2, 1, tzinfo=UTC)
+        end = datetime(2000, 3, 1, tzinfo=UTC)
         expanded = expand_calendar_rrule(cal, start, end)
 
         todos = [c for c in expanded.walk() if c.name == "VTODO"]
         self.assertEqual(len(todos), 1)
         self.assertEqual(
             todos[0]["DTSTART"].dt,
-            datetime(2000, 2, 12, 12, 0, 0, tzinfo=timezone.utc),
+            datetime(2000, 2, 12, 12, 0, 0, tzinfo=UTC),
         )
         self.assertEqual(
             todos[0]["DUE"].dt,
-            datetime(2000, 2, 12, 13, 0, 0, tzinfo=timezone.utc),
+            datetime(2000, 2, 12, 13, 0, 0, tzinfo=UTC),
         )
 
     def test_skip_rrule_without_dtstart(self):
@@ -2420,8 +2420,8 @@ END:VCALENDAR"""
         with self.assertLogs("xandikos", level="WARNING") as cm:
             expanded = expand_calendar_rrule(
                 cal,
-                datetime(2024, 1, 1, tzinfo=timezone.utc),
-                datetime(2024, 1, 31, tzinfo=timezone.utc),
+                datetime(2024, 1, 1, tzinfo=UTC),
+                datetime(2024, 1, 31, tzinfo=UTC),
             )
         self.assertEqual([c.name for c in expanded.subcomponents], ["VEVENT"])
         self.assertTrue(
@@ -2464,8 +2464,8 @@ END:VEVENT
 END:VCALENDAR"""
 
         cal = Calendar.from_ical(test_ical)
-        start = datetime(2006, 1, 2, tzinfo=timezone.utc)
-        end = datetime(2006, 1, 5, tzinfo=timezone.utc)
+        start = datetime(2006, 1, 2, tzinfo=UTC)
+        end = datetime(2006, 1, 5, tzinfo=UTC)
         expanded = expand_calendar_rrule(cal, start, end)
 
         events = [c for c in expanded.walk() if c.name == "VEVENT"]
@@ -2506,8 +2506,8 @@ END:VEVENT
 END:VCALENDAR"""
 
         cal = Calendar.from_ical(test_ical)
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 10, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        end = datetime(2024, 1, 10, tzinfo=UTC)
 
         # This should not raise TypeError
         expanded = expand_calendar_rrule(cal, start, end)
@@ -2518,7 +2518,7 @@ END:VCALENDAR"""
 
         # Verify Jan 2 is excluded
         event_dates = sorted([ev["DTSTART"].dt for ev in events])
-        excluded_date = datetime(2024, 1, 2, 10, 0, 0, tzinfo=timezone.utc)
+        excluded_date = datetime(2024, 1, 2, 10, 0, 0, tzinfo=UTC)
         self.assertNotIn(excluded_date, event_dates)
 
     def test_date_dtstart_with_datetime_exdate(self):
@@ -2540,8 +2540,8 @@ END:VEVENT
 END:VCALENDAR"""
 
         cal = Calendar.from_ical(test_ical)
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 10, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        end = datetime(2024, 1, 10, tzinfo=UTC)
 
         # This should not raise TypeError
         expanded = expand_calendar_rrule(cal, start, end)
@@ -2577,8 +2577,8 @@ END:VEVENT
 END:VCALENDAR"""
 
         cal = Calendar.from_ical(test_ical)
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 31, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        end = datetime(2024, 1, 31, tzinfo=UTC)
 
         # This should not raise TypeError
         expanded = expand_calendar_rrule(cal, start, end)
@@ -2589,7 +2589,7 @@ END:VCALENDAR"""
 
         # Verify Jan 10 is included from RDATE
         event_dates = sorted([ev["DTSTART"].dt for ev in events])
-        rdate_occurrence = datetime(2024, 1, 10, 10, 0, 0, tzinfo=timezone.utc)
+        rdate_occurrence = datetime(2024, 1, 10, 10, 0, 0, tzinfo=UTC)
         self.assertIn(rdate_occurrence, event_dates)
 
     def test_multiple_mixed_exdates(self):
@@ -2612,8 +2612,8 @@ END:VEVENT
 END:VCALENDAR"""
 
         cal = Calendar.from_ical(test_ical)
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 1, 15, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        end = datetime(2024, 1, 15, tzinfo=UTC)
 
         # This should not raise TypeError
         expanded = expand_calendar_rrule(cal, start, end)
@@ -2625,9 +2625,9 @@ END:VCALENDAR"""
         # Verify the excluded dates
         event_dates = sorted([ev["DTSTART"].dt for ev in events])
         excluded_dates = [
-            datetime(2024, 1, 2, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 3, 10, 0, 0, tzinfo=timezone.utc),
-            datetime(2024, 1, 5, 10, 0, 0, tzinfo=timezone.utc),
+            datetime(2024, 1, 2, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 3, 10, 0, 0, tzinfo=UTC),
+            datetime(2024, 1, 5, 10, 0, 0, tzinfo=UTC),
         ]
         for excluded in excluded_dates:
             self.assertNotIn(excluded, event_dates)
@@ -2637,7 +2637,6 @@ class LimitCalendarRecurrenceSetTests(unittest.TestCase):
     def test_limit_recurrence_set_basic(self):
         """Test basic functionality of limit_calendar_recurrence_set."""
         from icalendar import Calendar
-        from datetime import timezone
 
         # Create a calendar with a recurring event and some overrides
         test_ical = b"""BEGIN:VCALENDAR
@@ -2669,8 +2668,8 @@ END:VCALENDAR"""
         cal = Calendar.from_ical(test_ical)
 
         # Limit to January 2024
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 2, 1, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        end = datetime(2024, 2, 1, tzinfo=UTC)
 
         limited = limit_calendar_recurrence_set(cal, start, end)
 
@@ -2687,13 +2686,12 @@ END:VCALENDAR"""
         self.assertEqual(len(overrides), 1)
         self.assertEqual(
             overrides[0]["RECURRENCE-ID"].dt,
-            datetime(2024, 1, 15, 10, 0, 0, tzinfo=timezone.utc),
+            datetime(2024, 1, 15, 10, 0, 0, tzinfo=UTC),
         )
 
     def test_limit_recurrence_set_thisandfuture(self):
         """Test handling of THISANDFUTURE modifications."""
         from icalendar import Calendar
-        from datetime import timezone
 
         test_ical = b"""BEGIN:VCALENDAR
 VERSION:2.0
@@ -2717,8 +2715,8 @@ END:VCALENDAR"""
         cal = Calendar.from_ical(test_ical)
 
         # Query for January - should not include the THISANDFUTURE modification
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 2, 1, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
+        end = datetime(2024, 2, 1, tzinfo=UTC)
 
         limited = limit_calendar_recurrence_set(cal, start, end)
         events = [comp for comp in limited.walk() if comp.name == "VEVENT"]
@@ -2727,8 +2725,8 @@ END:VCALENDAR"""
         self.assertNotIn("RECURRENCE-ID", events[0])
 
         # Query for February - should include the THISANDFUTURE modification
-        start = datetime(2024, 2, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 3, 1, tzinfo=timezone.utc)
+        start = datetime(2024, 2, 1, tzinfo=UTC)
+        end = datetime(2024, 3, 1, tzinfo=UTC)
 
         limited = limit_calendar_recurrence_set(cal, start, end)
         events = [comp for comp in limited.walk() if comp.name == "VEVENT"]
@@ -2738,7 +2736,7 @@ END:VCALENDAR"""
     def test_limit_recurrence_set_date_values(self):
         """Test handling of date-only (all-day) events."""
         from icalendar import Calendar
-        from datetime import date, timezone
+        from datetime import date
 
         test_ical = b"""BEGIN:VCALENDAR
 VERSION:2.0
@@ -2760,8 +2758,8 @@ END:VCALENDAR"""
         cal = Calendar.from_ical(test_ical)
 
         # Query for February
-        start = datetime(2024, 2, 1, tzinfo=timezone.utc)
-        end = datetime(2024, 3, 1, tzinfo=timezone.utc)
+        start = datetime(2024, 2, 1, tzinfo=UTC)
+        end = datetime(2024, 3, 1, tzinfo=UTC)
 
         limited = limit_calendar_recurrence_set(cal, start, end)
         events = [comp for comp in limited.walk() if comp.name == "VEVENT"]

@@ -1,7 +1,7 @@
 """Test that RRULE indexes are properly created and exclusively used for VEVENT filtering."""
 
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from xandikos.icalendar import (
     ICalendarFile,
@@ -111,13 +111,13 @@ class RRuleIndexUsageTest(unittest.TestCase):
         cal = ICalendarFile([RRULE_VEVENT], "text/calendar")
 
         # Create time-range filter that should match one occurrence
-        filter = CalendarFilter(timezone.utc)
+        filter = CalendarFilter(UTC)
         comp_filter = ComponentFilter("VCALENDAR")
         event_filter = ComponentFilter("VEVENT")
         # Filter for second week - should match the second occurrence
         event_filter.time_range = ComponentTimeRangeMatcher(
-            datetime(2020, 1, 8, 0, 0, 0, tzinfo=timezone.utc),
-            datetime(2020, 1, 9, 0, 0, 0, tzinfo=timezone.utc),
+            datetime(2020, 1, 8, 0, 0, 0, tzinfo=UTC),
+            datetime(2020, 1, 9, 0, 0, 0, tzinfo=UTC),
             comp="VEVENT",
         )
         comp_filter.children.append(event_filter)
@@ -155,8 +155,8 @@ class RRuleIndexUsageTest(unittest.TestCase):
 
         # Test with a time range that shouldn't match any occurrences
         event_filter.time_range = ComponentTimeRangeMatcher(
-            datetime(2020, 3, 1, 0, 0, 0, tzinfo=timezone.utc),
-            datetime(2020, 3, 2, 0, 0, 0, tzinfo=timezone.utc),
+            datetime(2020, 3, 1, 0, 0, 0, tzinfo=UTC),
+            datetime(2020, 3, 2, 0, 0, 0, tzinfo=UTC),
             comp="VEVENT",
         )
         self.assertFalse(filter.check_from_indexes("test.ics", indexes))
@@ -165,13 +165,13 @@ class RRuleIndexUsageTest(unittest.TestCase):
         """Test that RRULE events with DURATION (no DTEND) work with indexes."""
         cal = ICalendarFile([RRULE_WITH_DURATION], "text/calendar")
 
-        filter = CalendarFilter(timezone.utc)
+        filter = CalendarFilter(UTC)
         comp_filter = ComponentFilter("VCALENDAR")
         event_filter = ComponentFilter("VEVENT")
         # Filter for second day - should match second occurrence
         event_filter.time_range = ComponentTimeRangeMatcher(
-            datetime(2020, 2, 2, 13, 0, 0, tzinfo=timezone.utc),
-            datetime(2020, 2, 2, 17, 0, 0, tzinfo=timezone.utc),
+            datetime(2020, 2, 2, 13, 0, 0, tzinfo=UTC),
+            datetime(2020, 2, 2, 17, 0, 0, tzinfo=UTC),
             comp="VEVENT",
         )
         comp_filter.children.append(event_filter)
@@ -202,12 +202,12 @@ class RRuleIndexUsageTest(unittest.TestCase):
 
     def test_insufficient_index_data_handling(self):
         """Test that InsufficientIndexDataError is raised when index data is missing."""
-        filter = CalendarFilter(timezone.utc)
+        filter = CalendarFilter(UTC)
         comp_filter = ComponentFilter("VCALENDAR")
         event_filter = ComponentFilter("VEVENT")
         event_filter.time_range = ComponentTimeRangeMatcher(
-            datetime(2020, 1, 1, 0, 0, 0, tzinfo=timezone.utc),
-            datetime(2020, 1, 2, 0, 0, 0, tzinfo=timezone.utc),
+            datetime(2020, 1, 1, 0, 0, 0, tzinfo=UTC),
+            datetime(2020, 1, 2, 0, 0, 0, tzinfo=UTC),
             comp="VEVENT",
         )
         comp_filter.children.append(event_filter)
@@ -242,8 +242,8 @@ class RRuleIndexUsageTest(unittest.TestCase):
         """Test that ComponentTimeRangeMatcher includes RRULE in index keys for VEVENT."""
         # Test VEVENT time range matcher
         matcher = ComponentTimeRangeMatcher(
-            datetime(2020, 1, 1, tzinfo=timezone.utc),
-            datetime(2020, 1, 2, tzinfo=timezone.utc),
+            datetime(2020, 1, 1, tzinfo=UTC),
+            datetime(2020, 1, 2, tzinfo=UTC),
             comp="VEVENT",
         )
 
@@ -275,8 +275,8 @@ class RRuleIndexUsageTest(unittest.TestCase):
         """Test that non-VEVENT components don't include RRULE in their index keys."""
         # Test VTODO time range matcher
         matcher = ComponentTimeRangeMatcher(
-            datetime(2020, 1, 1, tzinfo=timezone.utc),
-            datetime(2020, 1, 2, tzinfo=timezone.utc),
+            datetime(2020, 1, 1, tzinfo=UTC),
+            datetime(2020, 1, 2, tzinfo=UTC),
             comp="VTODO",
         )
 
@@ -344,12 +344,12 @@ class RRuleIndexUsageTest(unittest.TestCase):
 
         for start, end, should_match, description in test_cases:
             with self.subTest(description=description):
-                filter = CalendarFilter(timezone.utc)
+                filter = CalendarFilter(UTC)
                 comp_filter = ComponentFilter("VCALENDAR")
                 event_filter = ComponentFilter("VEVENT")
                 event_filter.time_range = ComponentTimeRangeMatcher(
-                    start.replace(tzinfo=timezone.utc),
-                    end.replace(tzinfo=timezone.utc),
+                    start.replace(tzinfo=UTC),
+                    end.replace(tzinfo=UTC),
                     comp="VEVENT",
                 )
                 comp_filter.children.append(event_filter)

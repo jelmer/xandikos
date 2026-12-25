@@ -25,6 +25,7 @@ import unittest
 
 from xandikos import scheduling, webdav
 from xandikos.webdav import ET
+from datetime import UTC
 
 
 class ScheduleInboxURLPropertyTests(unittest.TestCase):
@@ -862,15 +863,15 @@ class _FakeOutbox(scheduling.ScheduleOutbox):
     """Outbox where the principal is alice@example.com with one busy hour."""
 
     def __init__(self, busy_periods=None):
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         from icalendar.prop import vPeriod
 
         self._busy = busy_periods or [
             vPeriod(
                 (
-                    datetime(2026, 6, 1, 10, 0, tzinfo=timezone.utc),
-                    datetime(2026, 6, 1, 11, 0, tzinfo=timezone.utc),
+                    datetime(2026, 6, 1, 10, 0, tzinfo=UTC),
+                    datetime(2026, 6, 1, 11, 0, tzinfo=UTC),
                 )
             )
         ]

@@ -21,7 +21,7 @@
 
 from logging import getLogger
 from collections.abc import Iterable
-from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from datetime import date, datetime, time, timedelta, timezone, tzinfo, UTC
 from collections.abc import Callable
 from typing import Any, Protocol, cast, overload, runtime_checkable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -92,10 +92,8 @@ TzifyFunction = Callable[[datetime], datetime]
 
 # Default expansion limits for recurring events
 # These match the server's declared min/max date-time properties
-MIN_EXPANSION_TIME = datetime(1, 1, 1, 0, 0, 0, tzinfo=timezone.utc)  # 00010101T000000Z
-MAX_EXPANSION_TIME = datetime(
-    9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc
-)  # 99991231T235959Z
+MIN_EXPANSION_TIME = datetime(1, 1, 1, 0, 0, 0, tzinfo=UTC)  # 00010101T000000Z
+MAX_EXPANSION_TIME = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)  # 99991231T235959Z
 
 # Maximum number of recurrence instances to expand for infinite recurrences
 # This prevents resource exhaustion when expanding recurring events with no end date
@@ -1653,7 +1651,7 @@ def _index_property_value(prop) -> bytes | str:
         and isinstance(prop.dt, datetime)
         and prop.dt.tzinfo is not None
     ):
-        return vDDDTypes(prop.dt.astimezone(timezone.utc)).to_ical()
+        return vDDDTypes(prop.dt.astimezone(UTC)).to_ical()
     return prop.to_ical()
 
 
@@ -1997,13 +1995,13 @@ def _normalize_rrule_until(rrule_str: str, dtstart: date | datetime) -> str:
 
     # If UNTIL is a date (not datetime), convert to end of day in UTC
     if isinstance(until, date) and not isinstance(until, datetime):
-        until_dt = datetime.combine(until, time(23, 59, 59), tzinfo=timezone.utc)
+        until_dt = datetime.combine(until, time(23, 59, 59), tzinfo=UTC)
         parsed["UNTIL"] = [until_dt]
         return parsed.to_ical().decode("utf-8")
 
     # If UNTIL is a naive datetime, make it UTC (issue #80, #571)
     if isinstance(until, datetime) and until.tzinfo is None:
-        parsed["UNTIL"] = [until.replace(tzinfo=timezone.utc)]
+        parsed["UNTIL"] = [until.replace(tzinfo=UTC)]
         return parsed.to_ical().decode("utf-8")
 
     return rrule_str
@@ -2155,7 +2153,7 @@ def _normalize_dt_for_rrule(
 def _event_overlaps_range(comp: Component, start, end) -> bool:
     """Check if a calendar component overlaps with a time range."""
     # Use UTC as default timezone for consistency with existing code
-    default_tz = timezone.utc
+    default_tz = UTC
 
     def tzify(dt):
         return as_tz_aware_ts(dt, default_tz)
@@ -2330,7 +2328,7 @@ def _expand_rrule_component(
         # Set RECURRENCE-ID to UTC for expanded occurrences
         recurrence_id_dt: datetime | date
         if isinstance(ts_for_dtstart, datetime) and ts_for_dtstart.tzinfo is not None:
-            recurrence_id_dt = ts_for_dtstart.astimezone(timezone.utc)
+            recurrence_id_dt = ts_for_dtstart.astimezone(UTC)
         else:
             recurrence_id_dt = ts_for_dtstart
         outcomp["RECURRENCE-ID"] = create_prop_from_date_or_datetime(recurrence_id_dt)

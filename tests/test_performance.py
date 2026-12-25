@@ -25,7 +25,7 @@ of calendar events and contacts.
 
 import time
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from xandikos.icalendar import CalendarFilter, ICalendarFile
 from xandikos.vcard import CardDAVFilter, VCardFile
@@ -38,7 +38,7 @@ class LargeCollectionPerformanceTests(unittest.TestCase):
         """Set up large test collections."""
         # Create a large CalDAV calendar (500 events)
         self.large_calendar_events = []
-        base_date = datetime(2025, 1, 1, 10, 0, 0, tzinfo=timezone.utc)
+        base_date = datetime(2025, 1, 1, 10, 0, 0, tzinfo=UTC)
 
         for i in range(500):
             event_date = base_date + timedelta(days=i)
@@ -82,7 +82,7 @@ class LargeCollectionPerformanceTests(unittest.TestCase):
         This tests worst-case performance where the filter must check
         all events but finds no matches.
         """
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         comp_filter = filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VEVENT"
         )
@@ -107,7 +107,7 @@ class LargeCollectionPerformanceTests(unittest.TestCase):
 
         This tests typical performance where some events match the filter.
         """
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         comp_filter = filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VEVENT"
         )
@@ -134,13 +134,13 @@ class LargeCollectionPerformanceTests(unittest.TestCase):
         This tests performance of time-range queries, which are common
         in calendar applications.
         """
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         comp_filter = filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VEVENT"
         )
         # Query for events in January 2025 (first 31 events)
-        start = datetime(2025, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2025, 2, 1, tzinfo=timezone.utc)
+        start = datetime(2025, 1, 1, tzinfo=UTC)
+        end = datetime(2025, 2, 1, tzinfo=UTC)
         comp_filter.filter_time_range(start, end)
 
         start_time = time.perf_counter()
@@ -231,7 +231,7 @@ class LargeCollectionPerformanceTests(unittest.TestCase):
         This tests performance of complex queries with multiple filter
         conditions combined.
         """
-        filter_obj = CalendarFilter(timezone.utc)
+        filter_obj = CalendarFilter(UTC)
         filter_obj.test = all  # AND logic
         comp_filter = filter_obj.filter_subcomponent("VCALENDAR").filter_subcomponent(
             "VEVENT"
@@ -241,8 +241,8 @@ class LargeCollectionPerformanceTests(unittest.TestCase):
         comp_filter.filter_property("SUMMARY").filter_text_match(
             "Event", collation="i;unicode-casemap"
         )
-        start = datetime(2025, 1, 1, tzinfo=timezone.utc)
-        end = datetime(2025, 2, 1, tzinfo=timezone.utc)
+        start = datetime(2025, 1, 1, tzinfo=UTC)
+        end = datetime(2025, 2, 1, tzinfo=UTC)
         comp_filter.filter_time_range(start, end)
 
         start_time = time.perf_counter()

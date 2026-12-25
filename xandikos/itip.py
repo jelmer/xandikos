@@ -261,7 +261,7 @@ def build_itip_cancel(cal: Component) -> Calendar:
     out["VERSION"] = "2.0"
     out["PRODID"] = PRODID
     out["METHOD"] = "CANCEL"
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     for comp in cal.subcomponents:
         clone = comp.copy()
         if clone.name in SCHEDULING_COMPONENTS:
@@ -290,7 +290,7 @@ def build_itip_request(cal: Component) -> Calendar:
     out["VERSION"] = "2.0"
     out["PRODID"] = PRODID
     out["METHOD"] = "REQUEST"
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     for comp in cal.subcomponents:
         clone = comp.copy()
         if clone.name in SCHEDULING_COMPONENTS:
@@ -319,7 +319,7 @@ def build_itip_reply(cal: Component, attendee_address: str) -> Calendar:
     out["VERSION"] = "2.0"
     out["PRODID"] = PRODID
     out["METHOD"] = "REPLY"
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     for comp in cal.subcomponents:
         if comp.name not in SCHEDULING_COMPONENTS:
             out.add_component(comp.copy())
@@ -389,13 +389,13 @@ def parse_freebusy_window(
     assert isinstance(start, datetime.date | datetime.datetime)
     assert isinstance(end, datetime.date | datetime.datetime)
     if not isinstance(start, datetime.datetime):
-        start = datetime.datetime.combine(start, datetime.time(), datetime.timezone.utc)
+        start = datetime.datetime.combine(start, datetime.time(), datetime.UTC)
     if not isinstance(end, datetime.datetime):
-        end = datetime.datetime.combine(end, datetime.time(), datetime.timezone.utc)
+        end = datetime.datetime.combine(end, datetime.time(), datetime.UTC)
     if start.tzinfo is None:
-        start = start.replace(tzinfo=datetime.timezone.utc)
+        start = start.replace(tzinfo=datetime.UTC)
     if end.tzinfo is None:
-        end = end.replace(tzinfo=datetime.timezone.utc)
+        end = end.replace(tzinfo=datetime.UTC)
     return start, end
 
 
@@ -413,7 +413,7 @@ def build_freebusy_reply(
     cal["PRODID"] = PRODID
     cal["METHOD"] = "REPLY"
     fb = FreeBusy()
-    fb["DTSTAMP"] = vDDDTypes(datetime.datetime.now(datetime.timezone.utc))
+    fb["DTSTAMP"] = vDDDTypes(datetime.datetime.now(datetime.UTC))
     fb["DTSTART"] = vDDDTypes(start)
     fb["DTEND"] = vDDDTypes(end)
     if organizer is not None:
