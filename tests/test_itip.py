@@ -179,6 +179,67 @@ END:VCALENDAR\r
 """
 
 
+class ScheduleAgentTests(unittest.TestCase):
+    """Tests for the handling of SCHEDULE-AGENT (RFC 6638 7.1)."""
+
+    @staticmethod
+    def _calendar(organizer: str, attendees: list[str]) -> Calendar:
+        lines = [
+            "BEGIN:VCALENDAR",
+            "BEGIN:VEVENT",
+            "UID:meet@example.com",
+            organizer,
+            *attendees,
+            "END:VEVENT",
+            "END:VCALENDAR",
+            "",
+        ]
+        cal = Calendar.from_ical("\r\n".join(lines))
+        assert isinstance(cal, Calendar)
+        return cal
+
+    def test_stripped_from_messages(self):
+        cal = self._calendar(
+            "ORGANIZER;SCHEDULE-AGENT=SERVER;CN=Alice:mailto:alice@example.com",
+            [
+                "ATTENDEE;SCHEDULE-AGENT=SERVER:mailto:bob@example.com",
+                "ATTENDEE;CN=Carol;SCHEDULE-AGENT=CLIENT:mailto:carol@example.com",
+            ],
+        )
+        before = cal.to_ical()
+        for message in [
+            itip.build_itip_request(cal),
+            itip.build_itip_cancel(cal),
+        ]:
+            with self.subTest(method=message["METHOD"]):
+                event = message.subcomponents[0]
+                self.assertEqual({"CN": "Alice"}, dict(event["ORGANIZER"].params))
+                self.assertEqual(
+                    [{}, {"CN": "Carol"}], [dict(a.params) for a in event["ATTENDEE"]]
+                )
+        reply = itip.build_itip_reply(cal, "mailto:carol@example.com")
+        event = reply.subcomponents[0]
+        self.assertEqual({"CN": "Alice"}, dict(event["ORGANIZER"].params))
+        self.assertEqual({"CN": "Carol"}, dict(event["ATTENDEE"].params))
+        # The calendar the messages were built from is left alone.
+        self.assertEqual(before, cal.to_ical())
+
+    def test_preserve_schedule_agent(self):
+        incoming = self._calendar("ORGANIZER:mailto:alice@example.com", [])
+        for organizer, expected in [
+            ("ORGANIZER:mailto:alice@example.com", {}),
+            (
+                "ORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:alice@example.com",
+                {"SCHEDULE-AGENT": "CLIENT"},
+            ),
+        ]:
+            with self.subTest(organizer=organizer):
+                itip.preserve_schedule_agent(self._calendar(organizer, []), incoming)
+                self.assertEqual(
+                    expected, dict(incoming.subcomponents[0]["ORGANIZER"].params)
+                )
+
+
 class BuildItipCancelTests(unittest.TestCase):
     """Tests for build_itip_cancel (RFC 5546 §3.2.5)."""
 
