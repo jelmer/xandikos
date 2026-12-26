@@ -22,7 +22,7 @@
 import vobject
 
 from . import collation as _mod_collation
-from .store import File, Filter, InvalidFileContents
+from .store import File, Filter, InsufficientIndexDataError, InvalidFileContents
 from .store.index import IndexDict, IndexKey, IndexValueIterator
 
 
@@ -255,6 +255,12 @@ class PropertyFilter:
         values = indexes.get(index_key, [])
         if not values:
             return False
+
+        if self.param_filters:
+            # Indexes only store property values, not parameters.
+            raise InsufficientIndexDataError(
+                f"Parameter filters on {self.name} cannot be evaluated from indexes"
+            )
 
         # If no specific filters, just check existence
         if not self.text_matches:
