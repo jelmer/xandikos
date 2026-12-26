@@ -21,6 +21,8 @@
 
 import unittest
 
+from xandikos.store import InsufficientIndexDataError
+from xandikos.store.git import BareGitStore
 from xandikos.vcard import CardDAVFilter, TextMatch, VCardFile
 
 EXAMPLE_VCARD1 = b"""\
@@ -206,6 +208,70 @@ class CardDAVFilterTests(unittest.TestCase):
         param_filter4 = prop_filter4.add_param_filter("TYPE")
         param_filter4.add_text_match("INTERNET", match_type="equals")
         self.assertTrue(filter4.check("test.vcf", fi))
+
+    def test_check_from_indexes_with_param_filter(self):
+        """Parameter filters cannot be evaluated from property-value indexes."""
+        filter_obj = CardDAVFilter()
+        prop_filter = filter_obj.add_property_filter("TEL")
+        prop_filter.add_param_filter("TYPE").add_text_match("WORK", match_type="equals")
+
+        with self.assertRaises(InsufficientIndexDataError):
+            filter_obj.check_from_indexes("test.vcf", {"P=TEL": [b"+1-555-5678"]})
+
+        # Absent property can still be rejected from index data alone.
+        self.assertFalse(filter_obj.check_from_indexes("test.vcf", {"P=TEL": []}))
+
+    def test_store_filter_param_filter_with_default_indexes(self):
+        """store.iter_with_filter must honor param-filter on indexed properties."""
+        store = BareGitStore.create_memory()
+        store.double_check_indexes = True
+        store.load_extra_file_handler(VCardFile)
+
+        alice = (
+            b"BEGIN:VCARD\r\n"
+            b"VERSION:3.0\r\n"
+            b"UID:alice\r\n"
+            b"FN:Alice Smith\r\n"
+            b"EMAIL;TYPE=WORK:alice@example.com\r\n"
+            b"TEL;TYPE=WORK:+1-555-1234\r\n"
+            b"END:VCARD\r\n"
+        )
+        bob = (
+            b"BEGIN:VCARD\r\n"
+            b"VERSION:3.0\r\n"
+            b"UID:bob\r\n"
+            b"FN:Bob Jones\r\n"
+            b"EMAIL;TYPE=HOME:bob@example.com\r\n"
+            b"TEL;TYPE=HOME:+1-555-5678\r\n"
+            b"END:VCARD\r\n"
+        )
+        charlie = (
+            b"BEGIN:VCARD\r\n"
+            b"VERSION:3.0\r\n"
+            b"UID:charlie\r\n"
+            b"FN:Charlie Brown\r\n"
+            b"END:VCARD\r\n"
+        )
+        store.import_one("alice.vcf", "text/vcard", [alice])
+        store.import_one("bob.vcf", "text/vcard", [bob])
+        store.import_one("charlie.vcf", "text/vcard", [charlie])
+
+        # Populate index cache before filtering.
+        f1 = CardDAVFilter()
+        f1.add_property_filter("TEL").add_param_filter("TYPE").add_text_match(
+            "WORK", match_type="equals"
+        )
+        self.assertEqual([n for n, _, _ in store.iter_with_filter(f1)], ["alice.vcf"])
+
+        f2 = CardDAVFilter()
+        pf2 = f2.add_property_filter("EMAIL")
+        pf2.add_text_match("example.com", match_type="contains")
+        pf2.add_param_filter("TYPE").add_text_match("WORK", match_type="equals")
+        self.assertEqual([n for n, _, _ in store.iter_with_filter(f2)], ["alice.vcf"])
+
+        f3 = CardDAVFilter()
+        f3.add_property_filter("TEL").add_param_filter("TYPE", is_not_defined=True)
+        self.assertEqual([n for n, _, _ in store.iter_with_filter(f3)], [])
 
 
 class TextMatchTests(unittest.TestCase):
