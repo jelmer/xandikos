@@ -222,6 +222,8 @@ class SyncCollectionReporterTests(unittest.TestCase):
                     strict=True,
                 )
 
+            self.assertEqual("403 Forbidden", cm.exception.statuscode)
+            self.assertEqual("{DAV:}valid-sync-token", cm.exception.precondition)
             self.assertIn("invalid-token", str(cm.exception))
 
         asyncio.run(run_test())
