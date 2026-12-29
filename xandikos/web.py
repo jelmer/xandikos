@@ -960,7 +960,7 @@ class ScheduleInbox(StoreBasedCollection, scheduling.ScheduleInbox):
         contents: Iterable[bytes],
         content_type: str,
     ) -> None:
-        """Auto-apply the just-stored iTIP message to the default calendar.
+        """Auto-apply the just-stored iTIP message to the recipient's calendar.
 
         RFC 6638 §3.1: when an iTIP message lands in a principal's
         schedule-inbox, the server should mirror its semantics into
@@ -969,14 +969,13 @@ class ScheduleInbox(StoreBasedCollection, scheduling.ScheduleInbox):
 
         - REQUEST → upsert into the default calendar, preserving any
           existing PARTSTAT on attendees we already know about.
-        - CANCEL → mark the matching local copy STATUS:CANCELLED.
+        - CANCEL → mark the matching copy in the default calendar
+          STATUS:CANCELLED.
         - REPLY → update the sender's ATTENDEE PARTSTAT on the
-          organiser's stored copy.
+          organiser's stored copy, which may be in a non-default calendar.
 
-        The inbox copy itself is the canonical record of what
-        arrived; we don't roll it back if auto-processing fails. If
-        no default calendar is configured we silently skip — clients
-        can still find the message in the inbox.
+        The inbox copy is retained even if auto-processing cannot apply it.
+        Without a default calendar, REQUEST and CANCEL are not auto-applied.
         """
         if content_type != "text/calendar":
             return
@@ -1002,6 +1001,18 @@ class ScheduleInbox(StoreBasedCollection, scheduling.ScheduleInbox):
             )
             return
 
+        uid = itip.itip_uid(parsed)
+        if uid is None:
+            logger.info(
+                "Inbox auto-apply skipping %s iTIP %s: no UID in payload", name, method
+            )
+            return
+
+        if method == "REPLY":
+            existing = await self._find_organiser_copy(uid, parsed)
+            await self._apply_reply(parsed, uid, existing)
+            return
+
         calendar = self._default_calendar()
         if calendar is None:
             logger.info(
@@ -1010,20 +1021,59 @@ class ScheduleInbox(StoreBasedCollection, scheduling.ScheduleInbox):
                 method,
             )
             return
-        uid = itip.itip_uid(parsed)
-        if uid is None:
-            logger.info(
-                "Inbox auto-apply skipping %s iTIP %s: no UID in payload", name, method
-            )
-            return
         existing = await _find_calendar_member_by_uid(calendar, uid)
-
         if method == "REQUEST":
             await self._apply_request(calendar, parsed, existing, uid)
         elif method == "CANCEL":
             await self._apply_cancel(parsed, uid, existing)
-        elif method == "REPLY":
-            await self._apply_reply(parsed, uid, existing)
+
+    async def _find_organiser_copy(
+        self, uid: str, reply: Calendar
+    ) -> "tuple[str, ObjectResource, Calendar] | None":
+        owning = self._owning_principal()
+        if owning is None:
+            return None
+        principal_path, principal = owning
+        organiser = _organiser_address(reply)
+        if (
+            organiser is None
+            or organiser not in principal.get_calendar_user_address_set()
+        ):
+            return None
+
+        match = None
+        seen: set[str] = set()
+        for home in principal.get_calendar_home_set():
+            home_resource = self.backend.get_resource(
+                posixpath.join(principal_path, home)
+            )
+            if not isinstance(home_resource, webdav.Collection):
+                continue
+            pending = [res for _, res in home_resource.members()]
+            while pending:
+                cal = pending.pop()
+                if isinstance(cal, CollectionSetResource) and not isinstance(
+                    cal, Principal
+                ):
+                    pending.extend(res for _, res in cal.members())
+                if (
+                    not isinstance(cal, CalendarCollection)
+                    or cal.get_owner() != principal_path
+                ):
+                    continue
+                if cal.relpath in seen:
+                    continue
+                seen.add(cal.relpath)
+                candidate = await _find_calendar_member_by_uid(cal, uid)
+                if candidate is None or _organiser_address(candidate[2]) != organiser:
+                    continue
+                if match is not None:
+                    logger.info(
+                        "Inbox auto-apply: REPLY for %s matches multiple calendars", uid
+                    )
+                    return None
+                match = candidate
+        return match
 
     def _default_calendar(self) -> "CalendarCollection | None":
         owning = self._owning_principal()
