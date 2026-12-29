@@ -91,7 +91,7 @@ class MultiGetReporter(webdav.Reporter):
             # This isn't exactly an empty body, but close enough.
             requested = ET.Element("{DAV:}allprop")
         for href, resource in resources_by_hrefs(hrefs):
-            if resource is None:
+            if resource is None or not self.data_property.supported_on(resource):
                 yield webdav.Status(href, "404 Not Found", propstat=[])
             else:
                 propstat = get_properties_with_data(
