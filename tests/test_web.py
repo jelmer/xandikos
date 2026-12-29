@@ -2757,6 +2757,53 @@ class AttendeeWriteRestrictionTests(unittest.TestCase):
         # Should not raise — the only diff is bob's own PARTSTAT.
         self._put(accepted)
 
+    def _rsvp_with_fields(self, original_fields, submitted_fields):
+        def replace_fields(body, fields):
+            return body.replace(b"SEQUENCE:1\r\n", fields)
+
+        self._bob_calendar().store.import_one(
+            "event.ics",
+            "text/calendar",
+            [replace_fields(self.INVITATION, original_fields)],
+        )
+        return self._put(
+            replace_fields(self.INVITATION, submitted_fields).replace(
+                b"PARTSTAT=NEEDS-ACTION:mailto:bob@example.com",
+                b"PARTSTAT=ACCEPTED:mailto:bob@example.com",
+            )
+        )
+
+    def test_rsvp_preserves_empty_description(self):
+        rewritten = self._rsvp_with_fields(
+            b"SEQUENCE:1\r\nDESCRIPTION:\r\n", b"SEQUENCE:1\r\n"
+        )
+        (event,) = Calendar.from_ical(b"".join(rewritten)).walk("VEVENT")
+        self.assertIn("DESCRIPTION", event)
+        self.assertEqual("", str(event["DESCRIPTION"]))
+
+    def test_rsvp_preserves_description_whitespace_and_sequence_zero(self):
+        rewritten = self._rsvp_with_fields(
+            b"SEQUENCE:0\r\nDESCRIPTION:Notes\\n\r\n", b"DESCRIPTION:Notes\r\n"
+        )
+        (event,) = Calendar.from_ical(b"".join(rewritten)).walk("VEVENT")
+        self.assertEqual("Notes\n", str(event["DESCRIPTION"]))
+        self.assertEqual(0, event["SEQUENCE"])
+        self.assertEqual("ACCEPTED", event["ATTENDEE"][0].params["PARTSTAT"])
+
+    def test_rsvp_keeps_absent_fields_absent(self):
+        rewritten = self._rsvp_with_fields(b"", b"SEQUENCE:0\r\nDESCRIPTION: \r\n")
+        (event,) = Calendar.from_ical(b"".join(rewritten)).walk("VEVENT")
+        self.assertNotIn("DESCRIPTION", event)
+        self.assertNotIn("SEQUENCE", event)
+
+    def test_rsvp_cannot_omit_nonempty_description(self):
+        with self.assertRaises(webdav.ForbiddenPrecondition):
+            self._rsvp_with_fields(b"SEQUENCE:0\r\nDESCRIPTION:Notes\r\n", b"")
+
+    def test_rsvp_cannot_omit_nonzero_sequence(self):
+        with self.assertRaises(webdav.ForbiddenPrecondition):
+            self._rsvp_with_fields(b"SEQUENCE:3\r\n", b"")
+
     def test_dtstart_change_rejected(self):
         self._seed()
         moved = self.INVITATION.replace(
@@ -2764,8 +2811,9 @@ class AttendeeWriteRestrictionTests(unittest.TestCase):
         )
         with self.assertRaises(webdav.PreconditionFailure) as ctx:
             self._put(moved)
+        self.assertEqual("403 Forbidden", ctx.exception.statuscode)
         self.assertEqual(
-            "{urn:ietf:params:xml:ns:caldav}attendee-allowed",
+            "{urn:ietf:params:xml:ns:caldav}allowed-attendee-scheduling-object-change",
             ctx.exception.precondition,
         )
 
@@ -3253,7 +3301,7 @@ class AttendeeDelegationTests(unittest.TestCase):
                 )
             )
         self.assertEqual(
-            "{urn:ietf:params:xml:ns:caldav}attendee-allowed",
+            "{urn:ietf:params:xml:ns:caldav}allowed-attendee-scheduling-object-change",
             ctx.exception.precondition,
         )
 

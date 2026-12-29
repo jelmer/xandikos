@@ -1644,6 +1644,29 @@ class WebTests(WebTestCase):
 
         self.assertEqual("412 Precondition Failed", code)
 
+    def test_put_forbidden_scheduling_change_returns_403_with_precondition(self):
+        precondition = (
+            "{urn:ietf:params:xml:ns:caldav}allowed-attendee-scheduling-object-change"
+        )
+
+        class TestResource(Resource):
+            async def get_etag(self):
+                return '"existing-etag"'
+
+        class TestCollection(Collection):
+            async def pre_put_hook(self, name, contents, content_type, etag=None):
+                raise webdav.ForbiddenPrecondition(precondition, "Organiser-owned data")
+
+        app = self.makeApp(
+            {"/collection": TestCollection(), "/collection/test.ics": TestResource()},
+            [],
+        )
+        code, _, body = self._method(app, "PUT", "/collection/test.ics")
+        self.assertEqual("403 Forbidden", code)
+        error = ET.fromstring(body)
+        self.assertEqual("{DAV:}error", error.tag)
+        self.assertIsNotNone(error.find(precondition))
+
     def test_propfind_prop_does_not_exist(self):
         app = self.makeApp({"/resource": Resource()}, [])
         code, headers, contents = self.propfind(
