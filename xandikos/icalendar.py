@@ -730,6 +730,7 @@ TimeRangeFilter = Callable[[datetime, datetime, Component | dict, TzifyFunction]
 
 
 class ComponentTimeRangeMatcher:
+    recurrence_exception_props = ("EXDATE", "RDATE", "RECURRENCE-ID")
     all_props = [
         "DTSTART",
         "DTEND",
@@ -805,6 +806,13 @@ class ComponentTimeRangeMatcher:
                     except InsufficientIndexDataError:
                         raise
             return False
+
+        # The index can expand a simple RRULE, but it does not have enough
+        # information to apply extra dates, exclusions, or exception components.
+        if any(indexes.get("P=" + prop) for prop in self.recurrence_exception_props):
+            raise InsufficientIndexDataError(
+                "Time-range filtering with recurrence exceptions needs the full calendar"
+            )
 
         # Check if we have RRULE - if so, expand and test occurrences
         rrule_values = indexes.get("P=RRULE")
@@ -1124,6 +1132,8 @@ class ComponentTimeRangeMatcher:
             props = ["TRIGGER", "DURATION", "REPEAT"]
         else:
             props = self.all_props
+        if self.comp in ("VEVENT", "VTODO", "VJOURNAL"):
+            props = [*props, *self.recurrence_exception_props]
         keys = [["P=" + prop] for prop in props]
         # DTSTART's TZID travels alongside via a sub-key so RRULE expansion
         # can put it back in its timezone and stay DST-correct.
