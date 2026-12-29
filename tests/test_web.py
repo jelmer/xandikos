@@ -2764,8 +2764,9 @@ class AttendeeWriteRestrictionTests(unittest.TestCase):
         )
         with self.assertRaises(webdav.PreconditionFailure) as ctx:
             self._put(moved)
+        self.assertEqual("403 Forbidden", ctx.exception.statuscode)
         self.assertEqual(
-            "{urn:ietf:params:xml:ns:caldav}attendee-allowed",
+            "{urn:ietf:params:xml:ns:caldav}allowed-attendee-scheduling-object-change",
             ctx.exception.precondition,
         )
 
@@ -3253,7 +3254,7 @@ class AttendeeDelegationTests(unittest.TestCase):
                 )
             )
         self.assertEqual(
-            "{urn:ietf:params:xml:ns:caldav}attendee-allowed",
+            "{urn:ietf:params:xml:ns:caldav}allowed-attendee-scheduling-object-change",
             ctx.exception.precondition,
         )
 

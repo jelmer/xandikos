@@ -1768,8 +1768,9 @@ class CalendarCollection(StoreBasedCollection, caldav.Calendar):
             old_cal, mask_own_attendee_params=mask, skip_attendees=skip
         )
         if new_masked != old_masked:
-            raise webdav.PreconditionFailure(
-                "{%s}attendee-allowed" % caldav.NAMESPACE,
+            # RFC 6638 §3.2.4.4 defines the XML precondition and HTTP status.
+            raise webdav.ForbiddenPrecondition(
+                "{%s}allowed-attendee-scheduling-object-change" % caldav.NAMESPACE,
                 "Attendees may only modify their own ATTENDEE entry "
                 "(or add delegates via DELEGATED-FROM); other event "
                 "properties are organiser-owned (RFC 6638 §3.1).",
