@@ -37,6 +37,7 @@ import socket
 import urllib.parse
 import uuid
 from collections.abc import Iterable, Iterator
+from copy import deepcopy
 from email.utils import parseaddr
 from dulwich.web import make_wsgi_chain
 from dulwich.server import DictBackend
@@ -1717,6 +1718,7 @@ class CalendarCollection(StoreBasedCollection, caldav.Calendar):
                 and itip.replies_server_scheduled(old_cal)
                 and itip.replies_server_scheduled(new_cal)
             ):
+                rewrite_needed |= _preserve_equivalent_rsvp_fields(old_cal, new_cal)
                 self._reject_unauthorised_attendee_change(
                     new_cal, old_cal, own_addresses, new_delegates
                 )
@@ -2066,6 +2068,58 @@ def _delegates_of(cal: Calendar, own_addresses: set[str]) -> set[str]:
             if any(str(src) in own_addresses for src in sources):
                 out.add(str(a))
     return out
+
+
+def _preserve_equivalent_rsvp_fields(old_cal: Calendar, new_cal: Calendar) -> bool:
+    """Keep the original fields when an attendee only rewrites their representation.
+
+    Only match unambiguous VEVENTs by UID and recurrence ID. Do not change
+    the general scheduling signature or accept any other property differences.
+    """
+
+    def events_by_key(cal):
+        grouped = {}
+        for event in cal.walk("VEVENT"):
+            uid = event.get("UID")
+            if uid is None:
+                continue
+            rid = event.get("RECURRENCE-ID")
+            key = (str(uid), rid.to_ical() if rid is not None else None)
+            grouped.setdefault(key, []).append(event)
+        return grouped
+
+    changed = False
+    old_events = events_by_key(old_cal)
+    for key, new_events in events_by_key(new_cal).items():
+        old = old_events.get(key, [])
+        if len(old) != 1 or len(new_events) != 1:
+            continue
+        previous, submitted = old[0], new_events[0]
+        for field in ("DESCRIPTION", "SEQUENCE"):
+            before, after = previous.get(field), submitted.get(field)
+            if isinstance(before, list) or isinstance(after, list):
+                continue
+            before_params = before.params if before is not None else {}
+            after_params = after.params if after is not None else {}
+            if before_params != after_params:
+                continue
+            if (before is None) == (after is None) and before == after:
+                continue
+            if field == "DESCRIPTION":
+                equivalent = (str(before).strip() if before is not None else "") == (
+                    str(after).strip() if after is not None else ""
+                )
+            else:
+                equivalent = (before is None and after == 0) or (
+                    after is None and before == 0
+                )
+            if equivalent:
+                if before is None:
+                    submitted.pop(field, None)
+                else:
+                    submitted[field] = deepcopy(before)
+                changed = True
+    return changed
 
 
 def _own_attendee_address(cal: Calendar, own_addresses: set[str]) -> str | None:
