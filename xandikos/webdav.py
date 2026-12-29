@@ -255,6 +255,9 @@ class PreconditionFailure(Exception):
         self.precondition = precondition
         self.description = description
 
+    def error_element(self, environ) -> ET.Element:
+        return ET.Element(self.precondition)
+
 
 class ForbiddenPrecondition(PreconditionFailure):
     """A precondition that failed in a way the client cannot resolve.
@@ -1341,7 +1344,7 @@ class Collection(Resource):
             return _send_simple_dav_error(
                 request,
                 e.statuscode,
-                error=ET.Element(e.precondition),
+                error=e.error_element(environ),
                 description=e.description,
             )
         except InsufficientStorage:
@@ -2678,7 +2681,7 @@ class PutMethod(Method):
                 return _send_simple_dav_error(
                     request,
                     e.statuscode,
-                    error=ET.Element(e.precondition),
+                    error=e.error_element(environ),
                     description=e.description,
                 )
             except NotImplementedError:
@@ -2716,7 +2719,7 @@ class PutMethod(Method):
             return _send_simple_dav_error(
                 request,
                 e.statuscode,
-                error=ET.Element(e.precondition),
+                error=e.error_element(environ),
                 description=e.description,
             )
         except InsufficientStorage:
@@ -2856,7 +2859,7 @@ class MoveMethod(Method):
                 return _send_simple_dav_error(
                     request,
                     e.statuscode,
-                    error=ET.Element(e.precondition),
+                    error=e.error_element(environ),
                     description=e.description,
                 )
             except ResourceLocked:
@@ -2924,7 +2927,7 @@ class MoveMethod(Method):
             return _send_simple_dav_error(
                 request,
                 e.statuscode,
-                error=ET.Element(e.precondition),
+                error=e.error_element(environ),
                 description=e.description,
             )
         except ResourceLocked:
@@ -3095,7 +3098,7 @@ class CopyMethod(Method):
                 return _send_simple_dav_error(
                     request,
                     e.statuscode,
-                    error=ET.Element(e.precondition),
+                    error=e.error_element(environ),
                     description=e.description,
                 )
             except ResourceLocked:
@@ -3163,7 +3166,7 @@ class CopyMethod(Method):
             return _send_simple_dav_error(
                 request,
                 e.statuscode,
-                error=ET.Element(e.precondition),
+                error=e.error_element(environ),
                 description=e.description,
             )
         except ResourceLocked:
@@ -3221,7 +3224,7 @@ class ReportMethod(Method):
             return _send_simple_dav_error(
                 request,
                 e.statuscode,
-                error=ET.Element(e.precondition),
+                error=e.error_element(environ),
                 description=e.description,
             )
 
@@ -3295,7 +3298,7 @@ class ProppatchMethod(Method):
             return _send_simple_dav_error(
                 request,
                 e.statuscode,
-                error=ET.Element(e.precondition),
+                error=e.error_element(environ),
                 description=e.description,
             )
 
