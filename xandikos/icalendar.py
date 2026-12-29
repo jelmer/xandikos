@@ -20,7 +20,7 @@
 """ICalendar file handling."""
 
 from logging import getLogger
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import date, datetime, time, timedelta, timezone, tzinfo, UTC
 from collections.abc import Callable
 from typing import Any, Protocol, cast, overload, runtime_checkable
@@ -34,6 +34,7 @@ from icalendar.prop import (
     vCategory,
     vDate,
     vDatetime,
+    vDDDLists,
     vDDDTypes,
     vDuration,
     vRecur,
@@ -730,6 +731,7 @@ TimeRangeFilter = Callable[[datetime, datetime, Component | dict, TzifyFunction]
 
 
 class ComponentTimeRangeMatcher:
+    recurrence_date_props = ("EXDATE", "RDATE")
     all_props = [
         "DTSTART",
         "DTEND",
@@ -806,10 +808,21 @@ class ComponentTimeRangeMatcher:
                         raise
             return False
 
-        # Check if we have RRULE - if so, expand and test occurrences
+        # An override's properties must be read as a component, rather than
+        # paired by position in the flat property index.
+        if indexes.get("P=RECURRENCE-ID"):
+            raise InsufficientIndexDataError(
+                "Time-range filtering with recurrence overrides needs the full calendar"
+            )
+
+        # Check if we have RRULE - if so, expand and test occurrences.
         rrule_values = indexes.get("P=RRULE")
         if rrule_values and rrule_values[0]:
             return self._match_indexes_with_rrule(indexes, tzify, context)
+        if any(indexes.get("P=" + prop) for prop in self.recurrence_date_props):
+            raise InsufficientIndexDataError(
+                "Recurrence dates without RRULE need the full calendar"
+            )
 
         # Original logic for non-recurring events
         vs: list[dict[str, vDDDTypes | None]] = []
@@ -948,6 +961,21 @@ class ComponentTimeRangeMatcher:
                 )
             return False
 
+        recurrence = rrule
+        if any(indexes.get("P=" + prop) for prop in self.recurrence_date_props):
+            if indexes.get("P=EXRULE"):
+                raise InsufficientIndexDataError(
+                    "Recurrence dates with EXRULE need the full calendar"
+                )
+            if not isinstance(rrule, dateutil.rrule.rrule):
+                raise InsufficientIndexDataError("Expected a single recurrence rule")
+            recurrence = _rruleset_with_dates(
+                rrule,
+                dtstart_parsed,
+                self._indexed_recurrence_dates(indexes, "EXDATE"),
+                self._indexed_recurrence_dates(indexes, "RDATE"),
+            )
+
         # Get component handler for testing occurrences
         try:
             component_handler = self.component_handlers[self.comp]
@@ -968,7 +996,7 @@ class ComponentTimeRangeMatcher:
         except OverflowError:
             query_start = MIN_EXPANSION_TIME
         occurrences = self._get_occurrences_in_range(
-            rrule, dtstart_parsed, query_start, self.end
+            recurrence, dtstart_parsed, query_start, self.end
         )
 
         # Test each occurrence against the time range
@@ -981,6 +1009,35 @@ class ComponentTimeRangeMatcher:
             decode_bytes,
             dtstart_parsed=dtstart_parsed,
         )
+
+    @staticmethod
+    def _indexed_recurrence_dates(
+        indexes: SubIndexDict, prop: str
+    ) -> list[date | datetime]:
+        # Parameter index values omit missing parameters, so they cannot be
+        # paired with individual property lines in a mixed list.
+        if indexes.get(f"P={prop}/A=TZID"):
+            raise InsufficientIndexDataError(
+                f"{prop} with TZID needs the full calendar"
+            )
+
+        dates: list[date | datetime] = []
+        for value in indexes.get(f"P={prop}", []):
+            try:
+                if not isinstance(value, bytes):
+                    raise ValueError("Expected a recurrence date list")
+                values = vDDDLists.from_ical(value.decode("utf-8"))
+            except (TypeError, ValueError) as exc:
+                raise InsufficientIndexDataError(
+                    f"Cannot decode indexed {prop} values"
+                ) from exc
+            for dt in values:
+                if not isinstance(dt, date):
+                    raise InsufficientIndexDataError(
+                        f"{prop} value is not a date or datetime"
+                    )
+                dates.append(dt)
+        return dates
 
     def _calculate_event_duration(
         self, indexes: SubIndexDict, dtstart_parsed, decode_bytes
@@ -1124,11 +1181,15 @@ class ComponentTimeRangeMatcher:
             props = ["TRIGGER", "DURATION", "REPEAT"]
         else:
             props = self.all_props
+        if self.comp in ("VEVENT", "VTODO", "VJOURNAL"):
+            props = [*props, *self.recurrence_date_props, "RECURRENCE-ID", "EXRULE"]
         keys = [["P=" + prop] for prop in props]
         # DTSTART's TZID travels alongside via a sub-key so RRULE expansion
         # can put it back in its timezone and stay DST-correct.
         if "DTSTART" in props:
             keys.append(["P=DTSTART/A=TZID"])
+        if self.comp in ("VEVENT", "VTODO", "VJOURNAL"):
+            keys.extend([f"P={prop}/A=TZID"] for prop in self.recurrence_date_props)
         return keys
 
 
@@ -2007,6 +2068,42 @@ def _normalize_rrule_until(rrule_str: str, dtstart: date | datetime) -> str:
     return rrule_str
 
 
+def _recurrence_dates(comp: Component, prop: str) -> Iterator[date | datetime]:
+    values = comp.get(prop)
+    if values is None:
+        return
+    for value in values if isinstance(values, list) else [values]:
+        assert isinstance(value, TimeListProperty)
+        for item in value.dts:
+            assert isinstance(item.dt, date)
+            yield item.dt
+
+
+def _rruleset_with_dates(
+    rrule: dateutil.rrule.rrule,
+    dtstart: date | datetime,
+    excluded: Iterable[date | datetime],
+    added: Iterable[date | datetime],
+) -> dateutil.rrule.rruleset:
+    rs = dateutil.rrule.rruleset()
+    rs.rrule(rrule)
+
+    # dateutil expands all-day rules as naive datetimes. The first occurrence
+    # captures that type and any time-of-day constraint supplied by the rule.
+    effective_start = next(iter(rrule), None)
+    if effective_start is None:
+        effective_start = (
+            dtstart
+            if isinstance(dtstart, datetime)
+            else datetime.combine(dtstart, time())
+        )
+    for dt in excluded:
+        rs.exdate(_normalize_to_dtstart_type(dt, effective_start))
+    for dt in added:
+        rs.rdate(_normalize_to_dtstart_type(dt, effective_start))
+    return rs
+
+
 def rruleset_from_comp(comp: Component) -> dateutil.rrule.rruleset:
     dtstart_prop = comp["DTSTART"]
     assert isinstance(dtstart_prop, TimeProperty)
@@ -2019,66 +2116,13 @@ def rruleset_from_comp(comp: Component) -> dateutil.rrule.rruleset:
     # Normalize UNTIL to be UTC if dtstart is timezone-aware
     rrulestr = _normalize_rrule_until(rrulestr, dtstart)
     rrule = dateutil.rrule.rrulestr(rrulestr, dtstart=dtstart)
-    rs = dateutil.rrule.rruleset()
-    rs.rrule(rrule)  # type: ignore
-
-    # dateutil.rrule internally converts date objects to datetime objects.
-    # To determine what type the rrule will generate, we check the first occurrence.
-    # This is necessary because EXDATE/RDATE values must match the generated type.
-    first_occurrence = next(iter(rrule), None)
-    effective_dtstart: datetime
-    if first_occurrence is not None:
-        effective_dtstart = first_occurrence
-    elif isinstance(dtstart, date) and not isinstance(dtstart, datetime):
-        # dateutil.rrule converts date to datetime at midnight
-        effective_dtstart = datetime.combine(dtstart, datetime.min.time())
-    else:
-        # dtstart must be a datetime at this point
-        assert isinstance(dtstart, datetime)
-        effective_dtstart = dtstart
-
-    if "EXDATE" in comp:
-        exdate_prop = comp["EXDATE"]
-        # EXDATE can be either:
-        # 1. A single vDDDLists (one EXDATE property with one or more dates)
-        # 2. A list of vDDDLists (multiple EXDATE properties)
-        # Extract the actual datetime/date values from the .dts list(s)
-        # and normalize them to match what the rrule will generate
-        if isinstance(exdate_prop, list):
-            for exdate_list in exdate_prop:
-                assert isinstance(exdate_list, TimeListProperty)
-                for exdate in exdate_list.dts:
-                    assert isinstance(exdate.dt, date | datetime)
-                    normalized = _normalize_to_dtstart_type(
-                        exdate.dt, effective_dtstart
-                    )
-                    rs.exdate(normalized)
-        else:
-            assert isinstance(exdate_prop, TimeListProperty)
-            for exdate in exdate_prop.dts:
-                assert isinstance(exdate.dt, date | datetime)
-                normalized = _normalize_to_dtstart_type(exdate.dt, effective_dtstart)
-                rs.exdate(normalized)
-    if "RDATE" in comp:
-        rdate_prop = comp["RDATE"]
-        # RDATE can be either:
-        # 1. A single vDDDLists (one RDATE property with one or more dates)
-        # 2. A list of vDDDLists (multiple RDATE properties)
-        # Extract the actual datetime/date values from the .dts list(s)
-        # and normalize them to match what the rrule will generate
-        if isinstance(rdate_prop, list):
-            for rdate_list in rdate_prop:
-                assert isinstance(rdate_list, TimeListProperty)
-                for rdate in rdate_list.dts:
-                    assert isinstance(rdate.dt, date | datetime)
-                    normalized = _normalize_to_dtstart_type(rdate.dt, effective_dtstart)
-                    rs.rdate(normalized)
-        else:
-            assert isinstance(rdate_prop, TimeListProperty)
-            for rdate in rdate_prop.dts:
-                assert isinstance(rdate.dt, date | datetime)
-                normalized = _normalize_to_dtstart_type(rdate.dt, effective_dtstart)
-                rs.rdate(normalized)
+    assert isinstance(rrule, dateutil.rrule.rrule)
+    rs = _rruleset_with_dates(
+        rrule,
+        dtstart,
+        _recurrence_dates(comp, "EXDATE"),
+        _recurrence_dates(comp, "RDATE"),
+    )
     if "EXRULE" in comp:
         exrule_ical = comp["EXRULE"].to_ical()
         exrulestr = (

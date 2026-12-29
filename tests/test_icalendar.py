@@ -28,6 +28,7 @@ from icalendar.prop import vCategory, vText, vDuration, vDDDTypes
 
 from xandikos import collation as _mod_collation
 from xandikos.store import InsufficientIndexDataError, InvalidFileContents
+from xandikos.store.memory import MemoryStore
 
 from xandikos.icalendar import (
     CalendarFilter,
@@ -653,7 +654,13 @@ class CalendarFilterTests(unittest.TestCase):
                 ["C=VCALENDAR/C=VTODO/P=CREATED"],
                 ["C=VCALENDAR/C=VTODO/P=COMPLETED"],
                 ["C=VCALENDAR/C=VTODO/P=RRULE"],
+                ["C=VCALENDAR/C=VTODO/P=EXDATE"],
+                ["C=VCALENDAR/C=VTODO/P=RDATE"],
+                ["C=VCALENDAR/C=VTODO/P=RECURRENCE-ID"],
+                ["C=VCALENDAR/C=VTODO/P=EXRULE"],
                 ["C=VCALENDAR/C=VTODO/P=DTSTART/A=TZID"],
+                ["C=VCALENDAR/C=VTODO/P=EXDATE/A=TZID"],
+                ["C=VCALENDAR/C=VTODO/P=RDATE/A=TZID"],
                 ["C=VCALENDAR/C=VTODO"],
             ],
         )
@@ -752,7 +759,13 @@ class CalendarFilterTests(unittest.TestCase):
                 ["C=VCALENDAR/C=VEVENT/P=DTEND"],
                 ["C=VCALENDAR/C=VEVENT/P=DURATION"],
                 ["C=VCALENDAR/C=VEVENT/P=RRULE"],
+                ["C=VCALENDAR/C=VEVENT/P=EXDATE"],
+                ["C=VCALENDAR/C=VEVENT/P=RDATE"],
+                ["C=VCALENDAR/C=VEVENT/P=RECURRENCE-ID"],
+                ["C=VCALENDAR/C=VEVENT/P=EXRULE"],
                 ["C=VCALENDAR/C=VEVENT/P=DTSTART/A=TZID"],
+                ["C=VCALENDAR/C=VEVENT/P=EXDATE/A=TZID"],
+                ["C=VCALENDAR/C=VEVENT/P=RDATE/A=TZID"],
                 ["C=VCALENDAR/C=VEVENT"],
             ],
         )
@@ -1780,6 +1793,137 @@ END:VCALENDAR
                 },
             )
         )
+
+
+class IndexedRecurrenceExceptionsTests(unittest.TestCase):
+    def test_time_range_results_stay_correct_after_indexing(self):
+        def event(day, extra=b""):
+            return (
+                b"BEGIN:VEVENT\r\nUID:series@example.invalid\r\n"
+                b"DTSTART:202401%sT100000Z\r\nDTEND:202401%sT110000Z\r\n"
+                % (day, day)
+                + extra
+                + b"END:VEVENT\r\n"
+            )
+
+        rule = b"RRULE:FREQ=DAILY;COUNT=3\r\n"
+        excluded = event(b"01", rule + b"EXDATE:20240103T100000Z\r\n")
+        added = event(b"01", rule + b"RDATE:20240105T100000Z\r\n")
+        moved = event(b"01", rule) + event(b"05", b"RECURRENCE-ID:20240103T100000Z\r\n")
+        for field, fixture, day, expected in (
+            ("EXDATE", excluded, 3, []),
+            ("RDATE", added, 5, ["series.ics"]),
+            ("RECURRENCE-ID old date", moved, 3, []),
+            ("RECURRENCE-ID new date", moved, 5, ["series.ics"]),
+            ("RRULE without exceptions", event(b"01", rule), 2, ["series.ics"]),
+        ):
+            with self.subTest(field=field):
+                store = MemoryStore()
+                store.index_manager.indexing_threshold = 0
+                store.load_extra_file_handler(ICalendarFile)
+                calendar = (
+                    b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\n"
+                    + fixture
+                    + b"END:VCALENDAR\r\n"
+                )
+                store.import_one("series.ics", "text/calendar", [calendar])
+                cal_filter = CalendarFilter(UTC)
+                cal_filter.filter_subcomponent("VCALENDAR").filter_subcomponent(
+                    "VEVENT"
+                ).filter_time_range(
+                    datetime(2024, 1, day, 9, tzinfo=UTC),
+                    datetime(2024, 1, day, 12, tzinfo=UTC),
+                )
+                for phase in ("cold", "index population", "warm"):
+                    with self.subTest(phase=phase):
+                        self.assertEqual(
+                            [name for name, _, _ in store.iter_with_filter(cal_filter)],
+                            expected,
+                        )
+
+    def test_index_answers_queries_with_recurrence_dates(self):
+        for start, dates, matched_hour in (
+            (
+                b"DTSTART:20240101T100000Z",
+                b"EXDATE:20240102T100000Z,20240103T100000Z\r\n"
+                b"EXDATE;VALUE=DATE:20240104\r\n"
+                b"RDATE:20240106T100000Z,20240107T100000Z\r\n"
+                b"RDATE;VALUE=DATE:20240108\r\n",
+                10,
+            ),
+            (
+                b"DTSTART:20240101T100000",
+                b"EXDATE:20240102T100000,20240103T100000\r\n"
+                b"EXDATE;VALUE=DATE:20240104\r\n"
+                b"RDATE:20240106T100000,20240107T100000\r\n"
+                b"RDATE;VALUE=DATE:20240108\r\n",
+                10,
+            ),
+            (
+                b"DTSTART;VALUE=DATE:20240101",
+                b"EXDATE;VALUE=DATE:20240102,20240103\r\n"
+                b"EXDATE;VALUE=DATE:20240104\r\n"
+                b"RDATE;VALUE=DATE:20240106,20240107\r\n"
+                b"RDATE;VALUE=DATE:20240108\r\n",
+                10,
+            ),
+        ):
+            calendar = (
+                b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\n"
+                b"BEGIN:VEVENT\r\nUID:series@example.invalid\r\n"
+                + start
+                + b"\r\nRRULE:FREQ=DAILY;COUNT=4\r\n"
+                + dates
+                + b"END:VEVENT\r\nEND:VCALENDAR\r\n"
+            )
+            file = ICalendarFile([calendar], "text/calendar")
+            for day, expected in enumerate(
+                (True, False, False, False, False, True, True, True), 1
+            ):
+                with self.subTest(start=start, day=day):
+                    cal_filter = CalendarFilter(UTC)
+                    cal_filter.filter_subcomponent("VCALENDAR").filter_subcomponent(
+                        "VEVENT"
+                    ).filter_time_range(
+                        datetime(2024, 1, day, matched_hour, tzinfo=UTC),
+                        datetime(2024, 1, day, matched_hour + 1, tzinfo=UTC),
+                    )
+                    keys = [
+                        key
+                        for alternatives in cal_filter.index_keys()
+                        for key in alternatives
+                    ]
+                    self.assertEqual(cal_filter.check("series.ics", file), expected)
+                    self.assertEqual(
+                        cal_filter.check_from_indexes(
+                            "series.ics", file.get_indexes(keys)
+                        ),
+                        expected,
+                    )
+
+    def test_index_falls_back_when_exception_date_uses_tzid(self):
+        calendar = ICalendarFile(
+            [
+                b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\n"
+                b"BEGIN:VEVENT\r\nUID:series@example.invalid\r\n"
+                b"DTSTART;TZID=Europe/Paris:20240101T100000\r\n"
+                b"RRULE:FREQ=DAILY;COUNT=4\r\n"
+                b"EXDATE;TZID=Europe/Paris:20240102T100000\r\n"
+                b"END:VEVENT\r\nEND:VCALENDAR\r\n"
+            ],
+            "text/calendar",
+        )
+        cal_filter = CalendarFilter(UTC)
+        cal_filter.filter_subcomponent("VCALENDAR").filter_subcomponent(
+            "VEVENT"
+        ).filter_time_range(
+            datetime(2024, 1, 2, 9, tzinfo=UTC),
+            datetime(2024, 1, 2, 10, tzinfo=UTC),
+        )
+        keys = [key for alternatives in cal_filter.index_keys() for key in alternatives]
+        self.assertFalse(cal_filter.check("series.ics", calendar))
+        with self.assertRaises(InsufficientIndexDataError):
+            cal_filter.check_from_indexes("series.ics", calendar.get_indexes(keys))
 
 
 class TextMatchTest(unittest.TestCase):
