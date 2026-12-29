@@ -2300,6 +2300,63 @@ class InboxAutoProcessingTests(unittest.TestCase):
             self._calendar_events("/alice"),
         )
 
+    def _alice_work_calendar(self) -> CalendarCollection:
+        from xandikos.store import STORE_TYPE_CALENDAR
+
+        cal = self.backend.create_collection("/alice/calendars/work")
+        cal.store.set_type(STORE_TYPE_CALENDAR)
+        resource = self.backend.get_resource(cal.relpath)
+        assert isinstance(resource, CalendarCollection)
+        return resource
+
+    def _deliver_accepted_reply(self) -> None:
+        from xandikos.web import ScheduleInbox
+
+        inbox = self.backend.get_resource("/alice/inbox")
+        assert isinstance(inbox, ScheduleInbox)
+        reply = self.INVITATION.replace(
+            b"BEGIN:VEVENT", b"METHOD:REPLY\r\nBEGIN:VEVENT"
+        ).replace(b"PARTSTAT=NEEDS-ACTION", b"PARTSTAT=ACCEPTED")
+        asyncio.run(inbox.create_member("reply.ics", [reply], "text/calendar"))
+        self.assertIn(b"METHOD:REPLY", b"".join(inbox.store._get_raw("reply.ics")))
+
+    def _assert_reply_updates_work_calendar(self):
+        cal = self._alice_work_calendar()
+        cal.store.import_one("event.ics", "text/calendar", [self.INVITATION])
+        self._deliver_accepted_reply()
+        self.assertIn(b"PARTSTAT=ACCEPTED", b"".join(cal.store._get_raw("event.ics")))
+        self.assertEqual([], self._calendar_events("/alice"))
+
+    def test_reply_updates_non_default_organiser_calendar(self):
+        self._assert_reply_updates_work_calendar()
+
+    def test_reply_updates_organiser_calendar_without_default(self):
+        self.backend.get_principal("/alice").set_schedule_default_calendar_url(None)
+        self._assert_reply_updates_work_calendar()
+
+    def test_reply_does_not_update_ambiguous_uid(self):
+        calendars = (self._alice_calendar(), self._alice_work_calendar())
+        for cal in calendars:
+            cal.store.import_one("event.ics", "text/calendar", [self.INVITATION])
+        self._deliver_accepted_reply()
+        for cal in calendars:
+            self.assertIn(
+                b"PARTSTAT=NEEDS-ACTION", b"".join(cal.store._get_raw("event.ics"))
+            )
+
+    def test_reply_does_not_update_another_principals_calendar(self):
+        # Even if the organiser's configured home resolves outside their own
+        # hierarchy, a calendar owned by another principal is not eligible.
+        self.backend.get_principal("/alice").set_calendar_home_set(
+            ["calendars", "/bob/calendars"]
+        )
+        cal = self._bob_calendar()
+        cal.store.import_one("event.ics", "text/calendar", [self.INVITATION])
+        self._deliver_accepted_reply()
+        self.assertIn(
+            b"PARTSTAT=NEEDS-ACTION", b"".join(cal.store._get_raw("event.ics"))
+        )
+
     def test_cancel_with_no_existing_copy_is_noop(self):
         # Bob never had alice's event — CANCEL arrives anyway. Nothing
         # to cancel locally; inbox copy still records what happened.
