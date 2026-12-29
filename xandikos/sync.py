@@ -138,7 +138,7 @@ class SyncCollectionReporter(webdav.Reporter):
                             propstat.append(new_propstat)
                     yield webdav.Status(subhref, propstat=propstat)
         except InvalidToken as exc:
-            raise webdav.PreconditionFailure(
+            raise webdav.ForbiddenPrecondition(
                 "{DAV:}valid-sync-token", f"Requested sync token {exc.token} is invalid"
             ) from exc
         yield SyncToken(new_token)
