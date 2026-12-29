@@ -1168,6 +1168,48 @@ END:VCALENDAR\r
 """
 
 
+class UidConflictHrefTests(unittest.TestCase):
+    def test_put_returns_existing_href_under_mount_prefix(self):
+        from io import BytesIO
+        from wsgiref.util import setup_testing_defaults
+
+        with tempfile.TemporaryDirectory() as directory:
+            backend = SingleUserFilesystemBackend(directory)
+            backend.create_principal("/user", create_defaults=True)
+            path = "/user/calendars/calendar"
+            cal = backend.get_resource(path)
+            cal.store.import_one("original #1%.ics", "text/calendar", [SCHEDULING_BASE])
+            before = b"".join(
+                asyncio.run(cal.get_member("original #1%.ics").get_body())
+            )
+            app = XandikosApp(backend, "/user/")
+            environ = {
+                "SCRIPT_NAME": "/radicale",
+                "PATH_INFO": path + "/different.ics",
+                "REQUEST_METHOD": "PUT",
+                "CONTENT_TYPE": "text/calendar",
+                "CONTENT_LENGTH": str(len(SCHEDULING_BASE)),
+                "wsgi.input": BytesIO(SCHEDULING_BASE),
+            }
+            setup_testing_defaults(environ)
+            status = []
+            body = b"".join(app(environ, lambda code, headers: status.append(code)))
+            self.assertEqual(["412 Precondition Failed"], status)
+            error = webdav.ET.fromstring(body)
+            self.assertEqual(
+                "/radicale/user/calendars/calendar/original%20%231%25.ics",
+                error.findtext(
+                    "{urn:ietf:params:xml:ns:caldav}no-uid-conflict/{DAV:}href"
+                ),
+            )
+            with self.assertRaises(KeyError):
+                cal.get_member("different.ics")
+            self.assertEqual(
+                before,
+                b"".join(asyncio.run(cal.get_member("original #1%.ics").get_body())),
+            )
+
+
 class SupportedCalendarComponentSetTests(unittest.TestCase):
     """RFC 4791 section 5.2.3 restrictions on stored component types."""
 

@@ -299,6 +299,28 @@ def extract_strong_etag(etag: str | None) -> str | None:
     return etag.strip('"')
 
 
+class UidConflictPrecondition(webdav.PreconditionFailure):
+    """Report the existing calendar object for RFC 4791 no-uid-conflict."""
+
+    def __init__(self, collection_path: str | None, existing_name: str) -> None:
+        super().__init__(
+            "{%s}no-uid-conflict" % caldav.NAMESPACE, "UID already in use."
+        )
+        self.collection_path = collection_path
+        self.existing_name = existing_name
+
+    def error_element(self, environ) -> webdav.ET.Element:
+        error = super().error_element(environ)
+        if self.collection_path is not None:
+            prefix = environ.get("SCRIPT_NAME", "").rstrip("/")
+            collection = urllib.parse.quote(self.collection_path.strip("/"), safe="/")
+            name = urllib.parse.quote(self.existing_name, safe="")
+            webdav.ET.SubElement(error, "{DAV:}href").text = (
+                f"{prefix}/{collection}/{name}" if collection else f"{prefix}/{name}"
+            )
+        return error
+
+
 class ObjectResource(webdav.Resource):
     """Object resource."""
 
@@ -359,8 +381,9 @@ class ObjectResource(webdav.Resource):
             error_tag, error_message = get_validation_error(exc)
             raise webdav.PreconditionFailure(error_tag, error_message) from exc
         except DuplicateUidError as exc:
-            raise webdav.PreconditionFailure(
-                "{%s}no-uid-conflict" % caldav.NAMESPACE, "UID already in use."
+            raise UidConflictPrecondition(
+                self._parent.relpath if self._parent is not None else None,
+                exc.existing_name,
             ) from exc
         except InvalidFileNameError as exc:
             raise webdav.ForbiddenError(exc.reason) from exc
@@ -645,9 +668,7 @@ class StoreBasedCollection:
             error_tag, error_message = get_validation_error(exc)
             raise webdav.PreconditionFailure(error_tag, error_message) from exc
         except DuplicateUidError as exc:
-            raise webdav.PreconditionFailure(
-                "{%s}no-uid-conflict" % caldav.NAMESPACE, "UID already in use."
-            ) from exc
+            raise UidConflictPrecondition(self.relpath, exc.existing_name) from exc
         except InvalidFileNameError as exc:
             raise webdav.ForbiddenError(exc.reason) from exc
         except OutOfSpaceError as exc:
